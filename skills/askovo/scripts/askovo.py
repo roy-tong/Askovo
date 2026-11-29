@@ -30,6 +30,25 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
+
+def find_acceptance_home():
+    """找到 `ovo-acceptance` 运行时的目录，找不到返回 None。
+
+    以前 `case` 子命令硬编码 `_SCRIPT_DIR.parents[3] / "ovo-acceptance"`：只在
+    主工作树处于那个固定深度时成立。在 `git worktree` 或 `临时工作区/<agent>/`
+    里跑时层级不同，`askovo case` 直接报"运行时未找到"——而那正是资产库要求
+    必须能登记的场景。改成从脚本目录逐级向上找真正含
+    `ovo_acceptance/casebook.py` 的那一层；`OVO_ACCEPTANCE_HOME` 仍然优先。
+    """
+    override = os.environ.get("OVO_ACCEPTANCE_HOME")
+    if override:
+        return Path(override)
+    for ancestor in [_SCRIPT_DIR] + list(_SCRIPT_DIR.parents):
+        candidate = ancestor / "ovo-acceptance"
+        if (candidate / "ovo_acceptance" / "casebook.py").is_file():
+            return candidate
+    return None
+
 import sure_engine  # noqa: E402
 import research_run  # noqa: E402
 import research_loop  # noqa: E402
@@ -7679,8 +7698,8 @@ def main(argv: list[str] | None = None) -> int:
         print(FIRST_INTERACTION_BANNER)
         return 2
     if raw and raw[0] == "case":
-        acceptance_home = Path(os.environ.get("OVO_ACCEPTANCE_HOME") or _SCRIPT_DIR.parents[3] / "ovo-acceptance")
-        if not acceptance_home.is_dir():
+        acceptance_home = find_acceptance_home()
+        if acceptance_home is None or not acceptance_home.is_dir():
             print("OVO 案例运行时未找到，请设置 OVO_ACCEPTANCE_HOME", file=sys.stderr)
             return 2
         sys.path.insert(0, str(acceptance_home))

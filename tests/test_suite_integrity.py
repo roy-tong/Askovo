@@ -37,6 +37,12 @@ SKIP_WHITELIST = {
         "openpyxl optional dependency is not installed",
     ("test_askovo_tools.py", "test_github_yaml_parses"):
         "PyYAML is not installed",
+    # 以下两条跳过的是 `ovo-acceptance` 这个平级仓库。Askovo 可以单独安装，
+    # 那种情况下断言没有可比的家族运行时；目录在的时候必须真跑（不是桩）。
+    ("test_decide_state_tables.py", "test_the_declared_statuses_are_the_family_ones"):
+        "ovo-acceptance 不在，Askovo 单独安装中",
+    ("test_native_case_entry.py", "test_case_list_runs_against_the_real_family_runtime"):
+        "ovo-acceptance 不在，Askovo 单独取用中",
 }
 
 _HIDING_HOOKS = ("load_tests", "setUpModule", "tearDownModule")

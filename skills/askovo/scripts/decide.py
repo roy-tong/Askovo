@@ -84,6 +84,54 @@ _STATE_REASONS = {
     "blocked": "INTERNAL_ERROR",
 }
 
+#: `ovo.task-result/1` 的六个业务态。正本是
+#: ovo-acceptance/contracts/task-result.schema.json 的 `properties.status.enum`。
+#: Askovo 可以单独安装，运行时读不到那个兄弟目录，所以这里声明同一份取值，
+#: 由 ovo-acceptance/tests/test_schema_registry_coverage.py 静态比对。
+#: 改这里必须同步那份 schema，否则家族测试失败。
+TASK_RESULT_STATUSES = (
+    "running", "waiting_external", "needs_decision",
+    "partial_result", "completed", "unable_to_complete",
+)
+
+#: C-01-Lite 对外的六个词（`_DELEGATION_STATE` 的取值域，与族词汇
+#: `lifecycle.ux` 同一组）。以前这六个词只作为字面量散在判断里，没有一处声明
+#: 合法取值，改错一个词会静默落到 `_DELEGATION_STATE.get(state, "BLOCKED")`。
+DELEGATION_STATES = (
+    "NEEDS_INPUT", "READY", "NEEDS_REVIEW", "BLOCKED", "PARTIAL", "DELIVERED",
+)
+
+#: 对外词 → 业务态。`task_result_view` 用它，不再在函数体里内联一份。
+_DELEGATION_TO_RESULT = {
+    "READY": "running",
+    "NEEDS_INPUT": "waiting_external",
+    "NEEDS_REVIEW": "needs_decision",
+    "PARTIAL": "partial_result",
+    "DELIVERED": "completed",
+    "BLOCKED": "unable_to_complete",
+}
+
+#: `status_markdown` 的两张按状态取值的文案表。提出来是因为它们以前内联在函数里，
+#: 六个键和 `TASK_RESULT_STATUSES` 对不对得上没人检查——少一个键就是渲染时
+#: KeyError，多一个键就是一句永远读不到的话。
+TASK_RESULT_HEADLINES = {
+    "completed": "研究交付已完成，可以进入业务验收。",
+    "partial_result": "已交付阶段研究结果，未覆盖部分单独保留。",
+    "running": "研究任务已建立，可以按现有计划继续推进。",
+    "waiting_external": "需要补充研究资源或授权，已有任务和成果已保留。",
+    "needs_decision": "需要产品负责人作出业务决策。",
+    "unable_to_complete": "当前无法完成全部研究，已保留可恢复的任务状态。",
+}
+
+TASK_RESULT_NEXT_STEPS = {
+    "completed": "查看研究交付并判断是否采纳产品建议。",
+    "partial_result": "先查看已交付内容；未覆盖部分保留在同一任务中，无需重新建设研究。",
+    "running": "按现有研究计划继续执行；无需你解读内部技术状态。",
+    "waiting_external": "只需补充上述资源或授权，之后可从现有任务恢复。",
+    "needs_decision": "请处理上述业务决策；专业执行和技术恢复不需要你操作。",
+    "unable_to_complete": "先查看已有成果；只有受影响的工作需要恢复或补充条件。",
+}
+
 
 class DecideError(ValueError):
     """A decide rule was violated; always carries a C-01 reason code."""
@@ -1042,6 +1090,9 @@ def delegation_view(task: Dict[str, Any], step: Dict[str, Any],
     为什么被拒、去哪恢复」，不靠读产品文档。
     """
     state = str(task.get("state") or "")
+    # 兜底只为读旧版本写下的 task 文件；`_transition` 只写 PRODUCT_STATES，而
+    # tests/test_decide_state_tables.py 钉住了 _DELEGATION_STATE 的键与
+    # PRODUCT_STATES 相等，所以本版本产生的状态不会走到这个兜底里。
     mapped = _DELEGATION_STATE.get(state, "BLOCKED")
     gaps = task.get("gaps") if isinstance(task.get("gaps"), dict) else {}
     open_gaps = int(gaps.get("total") or 0)
@@ -1084,14 +1135,7 @@ def task_result_view(task: Dict[str, Any], step: Dict[str, Any],
     """Project the shared business-result contract without changing task state."""
     task_id = str(task.get("task_id") or "")
     delegation = delegation_view(task, step, refs)
-    status = {
-        "READY": "running",
-        "NEEDS_INPUT": "waiting_external",
-        "NEEDS_REVIEW": "needs_decision",
-        "PARTIAL": "partial_result",
-        "DELIVERED": "completed",
-        "BLOCKED": "unable_to_complete",
-    }[delegation["task_state"]]
+    status = _DELEGATION_TO_RESULT[delegation["task_state"]]
     reason_code = step.get("blocked_reason_code")
     if status == "running" and reason_code in ("AUTH_REQUIRED", "INPUT_REQUIRED"):
         status = "waiting_external"
@@ -1151,14 +1195,7 @@ def task_result_view(task: Dict[str, Any], step: Dict[str, Any],
 def status_markdown(document: Dict[str, Any]) -> str:
     result = document.get("task_result") or {}
     status = str(result.get("status") or "unable_to_complete")
-    headlines = {
-        "completed": "研究交付已完成，可以进入业务验收。",
-        "partial_result": "已交付阶段研究结果，未覆盖部分单独保留。",
-        "running": "研究任务已建立，可以按现有计划继续推进。",
-        "waiting_external": "需要补充研究资源或授权，已有任务和成果已保留。",
-        "needs_decision": "需要产品负责人作出业务决策。",
-        "unable_to_complete": "当前无法完成全部研究，已保留可恢复的任务状态。",
-    }
+    headlines = TASK_RESULT_HEADLINES
     lines = [
         "# 研究业务交付 · %s" % (document.get("task_id") or "unknown"),
         "",
@@ -1198,14 +1235,7 @@ def status_markdown(document: Dict[str, Any]) -> str:
                 messages.append(text)
         lines.extend("- %s" % row for row in messages)
 
-    next_steps = {
-        "completed": "查看研究交付并判断是否采纳产品建议。",
-        "partial_result": "先查看已交付内容；未覆盖部分保留在同一任务中，无需重新建设研究。",
-        "running": "按现有研究计划继续执行；无需你解读内部技术状态。",
-        "waiting_external": "只需补充上述资源或授权，之后可从现有任务恢复。",
-        "needs_decision": "请处理上述业务决策；专业执行和技术恢复不需要你操作。",
-        "unable_to_complete": "先查看已有成果；只有受影响的工作需要恢复或补充条件。",
-    }
+    next_steps = TASK_RESULT_NEXT_STEPS
     lines += ["", "## 下一步", next_steps[status]]
     if not result.get("user_decision_required") and status not in ("waiting_external", "needs_decision"):
         lines += ["", "当前不需要你作出额外业务决策。"]

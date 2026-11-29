@@ -202,7 +202,7 @@ Its checks are intentionally asymmetric:
 | `external-decision-adoption` | P4 | `UNCHECKED` | No owner disposition is bundled automatically |
 | `replay-readiness` | P1 | `INDETERMINATE` | Private canonical inputs and collection history are not copied |
 
-A normal export therefore has `proof_status=BLOCKED`. That is not an exporter failure. It is the expected consequence of separating “we generated a valid brief” from “an independent reviewer accepted the reasoning” and “the owner actually used it.”
+A normal export therefore has `proof_status=INDETERMINATE`. That is not an exporter failure. It is the expected consequence of separating “we generated a valid brief” from “an independent reviewer accepted the reasoning” and “the owner actually used it.” The aggregate is the worst single check, named with the family's own status vocabulary (`PASS` / `FAIL` / `UNCHECKED` / `INDETERMINATE` / `EXPIRED`), so a check that could not decide is never rounded up to a pass.
 
 Askovo does have a separate adoption command, but it records a named owner's declaration and supplied receipt text. It does not verify the owner's identity or infer commercial success. A declaration is useful evidence; it is not magically an independent observation.
 
