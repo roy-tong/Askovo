@@ -65,7 +65,19 @@ Your host agent decides the research path. Askovo supplies the capabilities and 
 4. **Validate when evidence is insufficient.** Use participant screening and local experiment runtimes where appropriate; public recruitment and deployment require separately authorized services.
 5. **Deliver and revisit.** Produce a Decision Brief, record the owner’s choice and reopen it when new evidence arrives.
 
-## Quick start
+## Start in two ways
+
+### For agent users
+
+Bring the research question to your agent — no task file or study config:
+
+> I want to build an AI billing product for indie developers. Research real user demand, competitors and substitutes, validate which needs are worth building, and give me a first product recommendation.
+
+The host agent restates the decision, success criteria and authorization boundary, then starts the research engine.
+
+### For developers
+
+Run the offline sample first:
 
 ```bash
 # Stable
@@ -99,10 +111,10 @@ CLI, Agent Skill and MCP share the same research engine. Use the high-level `dec
 
 ## Quality and trust
 
-- External collection requires source authorization; unauthorized collection stops instead of substituting synthetic answers.
-- Human semantic review stays separate from candidate generation, and simulated users never become demand evidence.
-- `decide review` is a deterministic system quality gate over existing material. It is not an independent human expert review, a demand proof or an evidence promotion.
-- A local experiment or a passed structural check is not recruitment, demand proof or product acceptance.
+- External collection runs on source authorization; a source that cannot be accessed stays as a named gap while the rest of the study continues.
+- Delivered results separate what was observed, what was inferred and what remains unknown; simulated users stay out of demand evidence.
+- `decide review` is a deterministic system quality gate that reports pass, needs_work or fail and names the next fix; independent human review and evidence promotion remain separate decisions.
+- Local experiments deliver scoped observations; recruitment, public deployment and product acceptance each carry their own receipt and can be completed in later rounds.
 
 ## Research and philosophy
 
