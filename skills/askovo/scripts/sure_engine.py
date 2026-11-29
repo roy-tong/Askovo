@@ -2199,11 +2199,27 @@ class ImportReviewError(ValueError):
         self.suggestion = suggestion
 
 
+# 证据强度的唯一序表。全仓库只此一张；其余文件一律引用，不再各自写一份字面量。
+#
+# 为什么必须唯一：这张表被用来 `max()` 出"一行证据的代表强度"。只要各文件各写一份，
+# 同一行证据在不同调用点就会得到不同代表强度，而且没有任何地方会报错——
+# 2026-11-29 复审时确实抓到了 5 份互不一致的副本（4 份在 Askovo 内）。
+#
+# `E4-`（反证）与 `E4+`（付费）在 claim 类别上是正交的
+# （见 `_CLAIM_BY_LEVEL`：counter vs commercial），把它们压进一张单调序表本身
+# 就没有唯一解。2026-11-29 的决定是**定为不同强度**：`E4-`(4) < `E4+`(5) < `E5`(6)。
+# 也就是说，"已经为它付过钱"比"有反证"强度更高，但两者都低于 E5（多源交叉验证的付费证据）。
+# 这个取值只在 `max()` 需要比较两者时才起作用；分类判断仍走 `_CLAIM_BY_LEVEL`。
+EVIDENCE_ORDER = {"E0": 0, "E1": 1, "E2": 2, "E3": 3, "E4-": 4, "E4+": 5, "E5": 6}
+
 # What an imported file can honestly support, by evidence form. A pasted
 # self-report states a need (E1) and can document current practice (E2); it
 # can never prove acceptance (E3) or payment (E4+/E5). Transaction exports
 # are system records and may carry commercial levels.
-IMPORT_LEVEL_ORDER = {"E0": 0, "E1": 1, "E2": 2, "E3": 3, "E4-": 4, "E4+": 4, "E5": 5}
+#
+# 只在这里引用一次正本，不复制取值：`>= IMPORT_LEVEL_ORDER["E4-"]` 这类判断
+# 用的是同一张尺子，否则"能携带付费等级"的门槛会随副本漂移。
+IMPORT_LEVEL_ORDER = EVIDENCE_ORDER
 IMPORT_LEVEL_CAPS = {
     "self_report": "E2",
     "behavior_log": "E2",
@@ -2453,7 +2469,9 @@ def scaffold_codebook(study_dir: Path) -> dict[str, Any]:
     return {"status": "created", "path": str(path), "rows": len(CODEBOOK_ROWS)}
 
 
-EVIDENCE_LEVELS = frozenset({"E0", "E1", "E2", "E3", "E4+", "E4-", "E5"})
+# 等级词汇从序表派生，不再单独写一遍字面量：多写一份就多一个漂移点。
+# 注意 `"E4"` 不在词汇里（只有 E4- / E4+），历史上多处误写过它。
+EVIDENCE_LEVELS = frozenset(EVIDENCE_ORDER)
 COMMERCIAL_EVIDENCE_LEVELS = frozenset({"E4+", "E5"})
 
 
@@ -4008,7 +4026,9 @@ def _decision_package_lines(
 # notation, absorbed 2026-11-03). The rule is deterministic and data-first:
 # strength is computed only from the records a node cites, never hand-set, and
 # is a reading aid — not proof of prevalence, market size or causality.
-_PLAN_STRENGTH_OBSERVED = {"E2", "E3", "E4", "E4+", "E5"}  # observed behavior/acceptance/payment; E4- is counter behavior
+_PLAN_STRENGTH_OBSERVED = {"E2", "E3", "E4+", "E5"}  # observed behavior/acceptance/payment; E4- is counter behavior
+# 不要把 "E4" 加回这张表：等级词汇只有 E0–E3/E4-/E4+/E5（见 EVIDENCE_LEVELS），
+# "E4" 是历史上写错的一个值，任何记录都不会带它，写进来只是一条永远为假的判断。
 _PLAN_STRENGTH_WITH_LEADS = _PLAN_STRENGTH_OBSERVED | {"E1"}
 
 
@@ -4299,9 +4319,9 @@ def _plan_observed_levels(node_name: str | None = None) -> set:
     must come from acceptance (E3+), not from complaints about substitutes.
     """
     if node_name == "business":
-        return {"E4", "E4+", "E5"}
+        return {"E4+", "E5"}
     if node_name in {"feature", "product"}:
-        return {"E3", "E4", "E4+", "E5"}
+        return {"E3", "E4+", "E5"}
     return set(_PLAN_STRENGTH_OBSERVED)
 
 

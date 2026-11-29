@@ -93,9 +93,12 @@ FACT_LEVELS = {"E2", "E3", "E5"}
 SELF_LEVELS = {"E0", "E1", "E4+", "E4-"}
 ATTENTION_KINDS = {"attention_metric"}
 
-OBSERVED_LEVELS = {"E2", "E3", "E4", "E4+", "E5"}
-COMMERCIAL_LEVELS = {"E4", "E4+", "E5"}
-ACCEPTANCE_LEVELS = {"E3", "E4", "E4+", "E5"}
+# 这三张表必须与 sure_engine 的 `_plan_observed_levels()` 逐项相等；
+# 以前它们各自多写了一个 "E4"（不是合法等级，见 EVIDENCE_LEVELS）。
+# tests/test_evidence_level_tables.py 锁住两者相等，改一边不改另一边会红。
+OBSERVED_LEVELS = {"E2", "E3", "E4+", "E5"}
+COMMERCIAL_LEVELS = {"E4+", "E5"}
+ACCEPTANCE_LEVELS = {"E3", "E4+", "E5"}
 SOURCE_LABELS = {
     "hackernews": "Hacker News",
     "reddit_arctic_shift": "Reddit（历史归档）",
