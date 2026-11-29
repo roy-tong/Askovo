@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.26.1 — 2026-11-29
+
+### Changed
+
+- Import summary now reports `levels_present`, `includes_counterevidence` and `includes_commercial`, so a batch mixing counterevidence and commercial evidence is visible instead of only reporting the max level.
+- `proof_export` raises on unknown states instead of falling back to `PASS`; the task-result state tables have one declared source and a guard test.
+
+### Verification
+
+- 1180 offline tests pass; CI covers Python 3.9–3.12, packaging and SEO.
+
 ## 2.26.0 — 2026-11-29
 
 ### Added
