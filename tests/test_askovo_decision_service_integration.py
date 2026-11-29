@@ -245,11 +245,12 @@ class DecisionLifecycleTests(LaneHelpers, unittest.TestCase):
         self.assertEqual(0, authorized.returncode, authorized.stdout + authorized.stderr)
 
         ran = self.run_task(task_id)
-        self.assertEqual("review_required", ran["state"], ran)
+        self.assertEqual("brief_ready", ran["state"], ran)
+        self.assertTrue((self.workspace / "tasks" / task_id / "brief.md").is_file())
 
         _, status = self.status(task_id)
-        self.assertEqual("review_required", status["state"])
-        self.assertEqual("human_reviewer", status["next_actor"])
+        self.assertEqual("brief_ready", status["state"])
+        self.assertEqual("business_owner", status["next_actor"])
 
         completed, brief = self.brief(task_id)
         self.assertEqual(0, completed.returncode, brief)

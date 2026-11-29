@@ -27,6 +27,7 @@ looks like success.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -38,6 +39,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import decision_brief
+import decision_review
 import research_delta
 import research_loop
 import sure_engine
@@ -648,6 +650,23 @@ def _ensure_plan(workspace: Path, task: Dict[str, Any]) -> None:
     _plan(workspace, task)
 
 
+def _deliver_partial_after_run(workspace: Path, task_id: str) -> None:
+    task = load_task(workspace, task_id)
+    if str(task.get("state") or "") not in ("analyzed", "review_required"):
+        return
+    try:
+        brief(workspace, task_id)
+    except DecideError as exc:
+        with _lock(workspace, task_id):
+            task = load_task(workspace, task_id)
+            detail = task.setdefault("state_detail", {})
+            detail["partial_delivery_error"] = str(exc)
+            _save_task(workspace, task)
+            _append_log(workspace, task_id, {
+                "event": "partial_delivery_failed", "reason_code": exc.reason_code,
+                "detail": str(exc)})
+
+
 def start(workspace: Path, raw_input: Optional[Dict[str, Any]] = None, *,
           task_id: Optional[str] = None, run: bool = False,
           study_dir: Optional[Path] = None) -> Dict[str, Any]:
@@ -672,7 +691,9 @@ def start(workspace: Path, raw_input: Optional[Dict[str, Any]] = None, *,
                 _execute(workspace, task)
             else:
                 _ensure_plan(workspace, task)
-            return status(workspace, task_id)
+        if run:
+            _deliver_partial_after_run(workspace, task_id)
+        return status(workspace, task_id)
 
     if raw_input is None:
         raise DecideError("decide start needs a decision task (--input FILE or MCP task object)",
@@ -741,7 +762,9 @@ def start(workspace: Path, raw_input: Optional[Dict[str, Any]] = None, *,
                 _ensure_plan(workspace, task)
         if run:
             _execute(workspace, task)
-        return status(workspace, new_id)
+    if run:
+        _deliver_partial_after_run(workspace, new_id)
+    return status(workspace, new_id)
 
 
 def cancel(workspace: Path, task_id: str, *, by: str) -> Dict[str, Any]:
@@ -786,19 +809,48 @@ def apply_mode(task: Dict[str, Any], mode: str) -> Dict[str, Any]:
 
 
 def review(workspace: Path, task_id: str, *, by: str = "") -> Dict[str, Any]:
-    """Expert entry (PRD §2.4): explicit refusal until the review engine ships.
-
-    A named refusal is the correct answer: the alternative is a command that
-    prints a plausible-looking success without a review engine.
-    """
-    operator = f" by {by}" if str(by or "").strip() else ""
-    raise DecideError(
-        f"`askovo decide review {task_id}`{operator} is not implemented; the review entry "
-        f"ships in 后续工单 (A-04 review engine). Until then use `askovo review {task_id}` "
-        f"(deterministic review) or `askovo decide brief {task_id}` (partial brief).",
-        "UNSUPPORTED_SCOPE",
-        "report the gap instead of treating a stub as a completed review",
-    )
+    """Run the deterministic professional review without promoting evidence."""
+    workspace = Path(workspace).resolve()
+    operator = str(by or "").strip() or "askovo-system-review"
+    with _lock(workspace, task_id):
+        task = load_task(workspace, task_id)
+        study_dir = _study_dir_of(workspace, task)
+        if not (study_dir / "study.json").is_file():
+            raise DecideError("bound task is missing study.json", "INPUT_REQUIRED")
+        try:
+            review_payload = decision_review.review(study_dir)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            raise DecideError(f"professional review failed: {exc}", "INTERNAL_ERROR")
+        task["artifacts"]["review_json"] = review_payload["json_path"]
+        task["artifacts"]["review_md"] = review_payload["markdown_path"]
+        _save_task(workspace, task)
+        _append_log(workspace, task_id, {
+            "event": "system_professional_review",
+            "review_status": review_payload["status"],
+            "reviewer_mode": "system_deterministic",
+            "by": operator,
+            "canonical_evidence_unchanged": True,
+        })
+        review_status = str(review_payload["status"])
+        return {
+            "schema_version": "1.0",
+            "kind": "askovo.decision-review-system",
+            "task_id": task_id,
+            "study_id": review_payload.get("study_id"),
+            "status": review_status,
+            "review_status": review_status,
+            "counts": copy.deepcopy(review_payload.get("counts") or {}),
+            "review": review_payload,
+            "system_review": True,
+            "human_review": False,
+            "canonical_evidence_unchanged": True,
+            "independent_human_review_required": review_status == "fail",
+            "reviewed_by": operator,
+            "boundary": (
+                "This is a deterministic system quality review over existing material, not an "
+                "independent human expert review, business decision, demand proof or evidence promotion."
+            ),
+        }
 
 
 def delta(workspace: Path, task_id: str, *, since: str = "") -> Dict[str, Any]:
@@ -1090,6 +1142,72 @@ def task_result_view(task: Dict[str, Any], step: Dict[str, Any],
         "user_decision_required": status == "needs_decision",
         "resume_ref": task_id,
     }
+
+
+def status_markdown(document: Dict[str, Any]) -> str:
+    result = document.get("task_result") or {}
+    status = str(result.get("status") or "unable_to_complete")
+    headlines = {
+        "completed": "研究交付已完成，可以进入业务验收。",
+        "partial_result": "已交付阶段研究结果，未覆盖部分单独保留。",
+        "running": "研究任务已建立，可以按现有计划继续推进。",
+        "waiting_external": "需要补充研究资源或授权，已有任务和成果已保留。",
+        "needs_decision": "需要产品负责人作出业务决策。",
+        "unable_to_complete": "当前无法完成全部研究，已保留可恢复的任务状态。",
+    }
+    lines = [
+        "# 研究业务交付 · %s" % (document.get("task_id") or "unknown"),
+        "",
+        "**业务问题**：%s" % (document.get("question") or "未记录"),
+        "",
+        "**当前交付**：%s" % headlines[status],
+    ]
+    completed = result.get("completed") or []
+    lines += ["", "## 已取得的结果"]
+    if completed:
+        lines.extend("- %s" % row for row in completed)
+    else:
+        lines.append("- 还没有可交付的研究结果；研究计划不会被视为业务成果。")
+
+    missing = result.get("missing_conditions") or []
+    if missing:
+        lines += ["", "## 尚未完成"]
+        messages = []
+        for row in missing:
+            code = str(row.get("code") or "")
+            blocking = bool(row.get("blocking"))
+            if code == "AUTH_REQUIRED":
+                text = "需要确认可用的数据来源和授权；确认前不会访问未授权来源。"
+            elif code == "INPUT_REQUIRED":
+                text = "需要补充研究所需的业务背景或材料。"
+            elif code == "REVIEW_REQUIRED":
+                text = "需要产品负责人复审研究结论及其业务影响。"
+            elif code == "STALE_SOURCE":
+                text = "研究材料已变化，需要重新核对受影响的结论。"
+            elif code == "INDETERMINATE_EXTERNAL_ACTION":
+                text = "有外部动作结果未知，需要先核验，不会重复执行。"
+            elif not blocking:
+                text = "部分研究问题尚未覆盖；不影响先查看和使用已交付内容。"
+            else:
+                text = "部分研究条件尚未满足；受影响工作保留在同一任务中。"
+            if text not in messages:
+                messages.append(text)
+        lines.extend("- %s" % row for row in messages)
+
+    next_steps = {
+        "completed": "查看研究交付并判断是否采纳产品建议。",
+        "partial_result": "先查看已交付内容；未覆盖部分保留在同一任务中，无需重新建设研究。",
+        "running": "按现有研究计划继续执行；无需你解读内部技术状态。",
+        "waiting_external": "只需补充上述资源或授权，之后可从现有任务恢复。",
+        "needs_decision": "请处理上述业务决策；专业执行和技术恢复不需要你操作。",
+        "unable_to_complete": "先查看已有成果；只有受影响的工作需要恢复或补充条件。",
+    }
+    lines += ["", "## 下一步", next_steps[status]]
+    if not result.get("user_decision_required") and status not in ("waiting_external", "needs_decision"):
+        lines += ["", "当前不需要你作出额外业务决策。"]
+    lines += ["", "技术与审计详情：`askovo decide status %s --format json`" %
+              (document.get("task_id") or "<task>"), ""]
+    return "\n".join(lines)
 
 
 def status(workspace: Path, task_id: str) -> Dict[str, Any]:

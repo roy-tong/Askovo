@@ -91,6 +91,16 @@ class DelegationContractTests(unittest.TestCase):
         self.assertTrue(result["next_actions"])
         self.assertTrue(result["next_actions"][0]["requires_user"])
 
+    def test_status_markdown_is_a_business_delivery_summary(self):
+        out = run_cli("decide", "status", self.task_id, "--workspace", str(self.ws),
+                      "--format", "md")
+        self.assertEqual(0, out.returncode, out.stderr + out.stdout)
+        self.assertIn("# 研究业务交付", out.stdout)
+        self.assertIn("下一版先修哪些问题？", out.stdout)
+        self.assertIn("下一步", out.stdout)
+        self.assertNotIn("blocked_reason_code", out.stdout)
+        self.assertNotIn("loop_status", out.stdout)
+
     def test_review_state_maps_to_needs_decision(self):
         import decide
         self.assertTrue(hasattr(decide, "task_result_view"))
