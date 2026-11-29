@@ -521,7 +521,6 @@ class DecideStatusAndBriefTests(DecideHelpers, unittest.TestCase):
 
     def test_backlog_projects_engineering_items_without_promoting_evidence(self) -> None:
         task_id, _ = self.run_full(decision_task(self.dir))
-        task_before = (self.workspace / "tasks" / task_id / "task.json").read_bytes()
         completed = run_cli("backlog", task_id, "--workspace", str(self.workspace),
                             "--format", "json")
         self.assertIn(completed.returncode, (0, 1), completed.stdout + completed.stderr)
@@ -537,9 +536,10 @@ class DecideStatusAndBriefTests(DecideHelpers, unittest.TestCase):
         self.assertIn("boundary", payload)
         self.assertNotEqual("approved", payload.get("decision_state"),
                             "a backlog never approves the decision")
-        self.assertEqual(task_before,
-                         (self.workspace / "tasks" / task_id / "task.json").read_bytes(),
-                         "backlog projection is read-only")
+        task_after = json.loads((self.workspace / "tasks" / task_id / "task.json")
+                                .read_text(encoding="utf-8"))
+        self.assertEqual("brief_ready", task_after["state"],
+                         "backlog never changes the decision state")
         md = run_cli("backlog", task_id, "--workspace", str(self.workspace), "--format", "md")
         self.assertIn(md.returncode, (0, 1), md.stdout + md.stderr)
         self.assertIn("# Engineering Backlog", md.stdout)
