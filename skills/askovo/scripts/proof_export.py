@@ -16,6 +16,12 @@ PROOF_SCHEMA = "ovo.proof/1"
 CHECKS_SCHEMA = "ovo.proof-checks/1"
 REPLAY_SCHEMA = "ovo.replay-manifest/1"
 
+# 家族证明态的正本是 `ovo-acceptance/ovo_acceptance/proof.py` 的 `STATUSES`。
+# 三个产品各自独立可安装，运行时不能 import 那个兄弟目录，所以在各自产品里
+# 声明同一份词汇，由 `ovo-acceptance/tests/test_family_proof_vocabulary.py`
+# 静态比对四份副本（三产品 + buyer-ledger）。改动这里必须同步那边。
+PROOF_STATUSES = frozenset({"PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED"})
+
 
 class ProofExportError(ValueError):
     def __init__(self, message: str, reason_code: str = "INPUT_REQUIRED") -> None:
@@ -55,13 +61,32 @@ def _evidence(entry_id: str, source_ref: str, digest: str, observed_at: str,
 
 
 def _status(checks: List[Dict[str, Any]]) -> str:
+    """把逐项检查压成一个家族证明态，取值只来自 `PROOF_STATUSES`。
+
+    以前这里把 UNCHECKED 和 INDETERMINATE 一起压成 `BLOCKED`：
+    家族五态里没有这个值，下游任何按家族状态机读 `proof_status` 的地方都会
+    读到一条自己不认识的状态；同时它把"检查跑了但证据不足"和"检查根本没跑"
+    合并成同一个字符串，两类不同的问题无法区分。
+
+    现在的次序只看最坏的那一项：
+      FAIL         有检查判定为失败，压过一切；
+      INDETERMINATE 检查真的跑了、结论是判不了——比"没跑"信息量大，排在前；
+      UNCHECKED    该项没有证据、没有跑；
+      EXPIRED      曾经成立、现在不成立；
+      PASS         全部通过。
+    每一条都是家族词汇里的态，且都不是 PASS，判不出结论时绝不会落到通过。
+    """
     statuses = {item["status"] for item in checks}
-    if "FAIL" in statuses:
-        return "FAIL"
-    if statuses & {"UNCHECKED", "INDETERMINATE"}:
-        return "BLOCKED"
-    if "EXPIRED" in statuses:
-        return "EXPIRED"
+    outside = statuses - PROOF_STATUSES
+    if outside:
+        # 静默落回 PASS 会把一条陌生状态变成一次假通过。
+        raise ProofExportError(
+            "check status outside the family vocabulary: %s" % ", ".join(sorted(outside)),
+            "INPUT_REQUIRED",
+        )
+    for status in ("FAIL", "INDETERMINATE", "UNCHECKED", "EXPIRED"):
+        if status in statuses:
+            return status
     return "PASS"
 
 

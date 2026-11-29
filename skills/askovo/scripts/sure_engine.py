@@ -2414,6 +2414,8 @@ def import_material(
     row_levels = [str(record.get("evidence_level") or "") for record in records]
     row_level_max = max(row_levels, key=lambda value: IMPORT_LEVEL_ORDER.get(value, -1),
                         default="unclassified")
+    row_level_set = sorted({value for value in row_levels if value},
+                           key=lambda value: IMPORT_LEVEL_ORDER.get(value, -1))
     structure_downgrades = sum(
         1 for record in records
         if "transaction structure incomplete" in str(record.get("level_basis") or ""))
@@ -2428,6 +2430,9 @@ def import_material(
         "evidence_file": str(evidence_path),
         "review": {
             "evidence_level": row_level_max,
+            "levels_present": row_level_set,
+            "includes_counterevidence": "E4-" in row_level_set,
+            "includes_commercial": bool({"E4+", "E5"} & set(row_level_set)),
             "requested_level": level,
             "evidence_form": evidence_form,
             "corpus_role": corpus_role,

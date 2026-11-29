@@ -148,6 +148,9 @@ class ImportLevelDerivationTests(unittest.TestCase):
         payload = json.loads(done.stdout)
         self.assertEqual("E5", payload["review"]["evidence_level"])
         self.assertEqual(1, payload["review"]["structure_downgrades"])
+        self.assertEqual(["E2", "E5"], payload["review"]["levels_present"])
+        self.assertFalse(payload["review"]["includes_counterevidence"])
+        self.assertTrue(payload["review"]["includes_commercial"])
 
 
 if __name__ == "__main__":

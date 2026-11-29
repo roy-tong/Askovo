@@ -47,7 +47,10 @@ class ProofExportTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr + completed.stdout)
         payload = json.loads(completed.stdout)
         self.assertEqual("exported", payload["status"])
-        self.assertEqual("BLOCKED", payload["proof_status"])
+        # 正常导出的聚合态：P1 可读、P3/P4 未核验、replay-readiness 判不了，
+        # 所以是 INDETERMINATE——家族词汇里的态。以前这里是 "BLOCKED"，
+        # 一个家族五态里不存在的值。
+        self.assertEqual("INDETERMINATE", payload["proof_status"])
         self.assertEqual(before, tree_hashes(self.study))
         for relative in (
             "bundle.json", "contract.json", "trace.jsonl", "checks.json",
