@@ -1334,6 +1334,113 @@ def result(workspace: Path, task_id: str) -> Dict[str, Any]:
     }
 
 
+def _backlog_priority(cost: str) -> str:
+    return {"low": "P2", "medium": "P1", "high": "P0"}.get(str(cost or "low").strip(), "P2")
+
+
+def _backlog_items(document: Dict[str, Any]) -> List[Dict[str, Any]]:
+    items: List[Dict[str, Any]] = []
+    for index, action in enumerate(document.get("next_validation") or [], start=1):
+        if not isinstance(action, dict):
+            continue
+        title = str(action.get("action") or "").strip()
+        if not title:
+            continue
+        falsified = str(action.get("falsified_if") or "").strip()
+        items.append({
+            "id": "A-BL-%03d" % index,
+            "kind": "validation",
+            "title": title,
+            "scope": str(action.get("requires") or "").strip() or "未记录",
+            "owner": str(action.get("owner") or "product_owner"),
+            "priority": _backlog_priority(str(action.get("cost") or "low")),
+            "acceptance": ([f"反证条件被排除或确认：{falsified}"] if falsified else []),
+            "stop_condition": str(action.get("stop_condition") or ""),
+            "status": str(action.get("status") or "proposed"),
+            "source": "decision_brief.next_validation",
+        })
+    return items
+
+
+def backlog(workspace: Path, task_id: str, *, fmt: str = "json") -> Dict[str, Any]:
+    """Project the A-04 Engineering Backlog from the Decision Brief (read-only).
+
+    A coding agent can pick the items up directly; the projection never promotes
+    evidence, approves the decision or promises a schedule.
+    """
+    workspace = Path(workspace).resolve()
+    document = brief(workspace, task_id, fmt="json")
+    items = _backlog_items(document)
+    if not items:
+        items.append({
+            "id": "A-BL-001",
+            "kind": "decision",
+            "title": "登记决定、依据、未知与下一动作；不要自动升级为 validated",
+            "scope": "离线",
+            "owner": "product_owner",
+            "priority": "P2",
+            "acceptance": ["决定被记录，且未知保持未知"],
+            "stop_condition": "决定被记录即停止",
+            "status": "proposed",
+            "source": "decision_brief.boundary",
+        })
+    payload: Dict[str, Any] = {
+        "schema_version": "1.0",
+        "kind": "askovo.engineering-backlog",
+        "task_id": task_id,
+        "artifact_status": document.get("artifact_status"),
+        "decision_state": document.get("decision_state"),
+        "delivery_state": document.get("delivery_state"),
+        "review_status": document.get("review_status"),
+        "items": items,
+        "non_goals": [str(value) for value in (document.get("rejected_options") or [])
+                      if str(value).strip()],
+        "acceptance": [str(value) for value in (document.get("prd_acceptance") or [])
+                       if str(value).strip()],
+        "gaps": [str(value) for value in (document.get("gaps") or []) if str(value).strip()],
+        "boundary": (
+            "Backlog items are deterministic projections from the Decision Brief; they are "
+            "proposals for engineering, not demand proof, schedule commitments or evidence promotion."
+        ),
+    }
+    if fmt == "md":
+        payload["markdown"] = _backlog_markdown(payload)
+    return payload
+
+
+def _backlog_markdown(payload: Dict[str, Any]) -> str:
+    lines = [
+        "# Engineering Backlog · %s" % payload.get("task_id"),
+        "",
+        "**决策状态**：%s｜**交付状态**：%s｜**复核状态**：%s" % (
+            payload.get("decision_state") or "unknown",
+            payload.get("delivery_state") or "unknown",
+            payload.get("review_status") or "unknown"),
+        "",
+    ]
+    for item in payload.get("items") or []:
+        lines += [
+            "## %s · %s" % (item["id"], item["title"]),
+            "",
+            "- 类型：%s｜优先级：%s｜负责人：%s" % (
+                item["kind"], item["priority"], item["owner"]),
+            "- 范围：%s" % (item.get("scope") or "未记录"),
+        ]
+        for row in item.get("acceptance") or []:
+            lines.append("- 验收：%s" % row)
+        if item.get("stop_condition"):
+            lines.append("- 停止条件：%s" % item["stop_condition"])
+        lines.append("")
+    non_goals = payload.get("non_goals") or []
+    if non_goals:
+        lines += ["## 明确不做"] + ["- %s" % row for row in non_goals] + [""]
+    gaps = payload.get("gaps") or []
+    if gaps:
+        lines += ["## 已知缺口"] + ["- %s" % row for row in gaps] + [""]
+    lines += ["---", payload.get("boundary") or "", ""]
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------- #
 # brief helpers (deterministic projections only)
 # --------------------------------------------------------------------------- #
