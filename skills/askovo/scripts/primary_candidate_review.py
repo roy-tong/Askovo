@@ -17,7 +17,8 @@ EVIDENCE_RELATIVE = Path("02-data/evidence.jsonl")
 TRAIL_RELATIVE = Path("01-sources/primary-research/review-trail.jsonl")
 SOURCE_PLAN_RELATIVE = Path("01-sources/source-plan.csv")
 LEVELS = ("E0", "E1", "E2")
-LEVEL_ORDER = {"E0": 0, "E1": 1, "E2": 2}
+# 同上：正本的 E0–E2 子集视图，不另立一张尺子。
+LEVEL_ORDER = {level: sure_engine.EVIDENCE_ORDER[level] for level in LEVELS}
 DERIVATION_VERSION = "askovo-primary-candidate-review/1"
 SOURCE_PLAN_FIELDS = ("corpus_role", "source_family", "route_or_query", "target_records",
                       "cap_share", "access_status", "known_bias")

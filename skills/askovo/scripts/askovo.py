@@ -3921,7 +3921,9 @@ def command_init(args: argparse.Namespace) -> int:
 # audit: gates + deterministic signals + claim-level verdicts
 
 
-LEVEL_RANK = {"E0": 0, "E1": 1, "E2": 2, "E3": 3, "E4-": 4, "E4+": 5, "E5": 6}
+# 引用正本，不复制取值。这里以前是一份独立的字面量，正好和
+# `sure_engine.IMPORT_LEVEL_ORDER` 在 E4-/E4+ 上不一致（旧值 4/4 vs 5/6）。
+LEVEL_RANK = sure_engine.EVIDENCE_ORDER
 CHAIN_RULES = (
     ("problem", "problem_evidence_ids", {"E1", "E2"}),
     ("solution", "solution_evidence_ids", {"E3"}),

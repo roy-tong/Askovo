@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.26.0 — 2026-11-29
+
+### Added
+
+- `askovo decide backlog` projects the Decision Brief's validation actions into an `askovo.engineering-backlog/1` (JSON or Markdown) a coding agent can execute: id, kind, scope, owner, priority, acceptance, stop condition and source. The projection is read-only and never approves the decision, promotes evidence or promises a schedule.
+
+### Changed
+
+- Evidence strength now has one canonical order table (`sure_engine.EVIDENCE_ORDER`); the five divergent copies are gone, the ghost level `"E4"` is removed from every membership set, and `web_surface` tables are locked to the engine view by test.
+- README reframed as AI-native product research and validation: "Build what people actually need." with the expertise-gap narrative, while keeping every evidence boundary.
+
+### Verification
+
+- 1156 offline tests pass (22 decide tests include the new backlog projection); the zero-network demo passes; CI covers Python 3.9–3.12 and packaging.
+
 ## 2.25.2 — 2026-11-26
 
 ### Added

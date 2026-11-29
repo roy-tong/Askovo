@@ -34,7 +34,11 @@ CONCEPT_TEST_FIELDS = ("stimulus", "sample_size", "response_metric", "result")
 # Evidence levels are derived from the source type, the reviewed text and the
 # reviewer's observation — never taken from a self-declared --evidence-level.
 # The flag is only a cap; a request above the derivation is registered lower.
-LEVEL_ORDER = {"E0": 0, "E1": 1, "E2": 2, "E3": 3}
+# 本模块只可能产出 E0–E3（来源类型推不出接受/付费），所以这里是正本的子集视图，
+# 不是另一张尺子。只支持 E0–E3 是有意的：任何记录若带了 E4±/E5 而落进这里，
+# `LEVEL_ORDER[level]` 会 KeyError，那正是"来源类型不该推出这个等级"该有的响动。
+_CAPTURE_LEVELS = ("E0", "E1", "E2", "E3")
+LEVEL_ORDER = {level: sure_engine.EVIDENCE_ORDER[level] for level in _CAPTURE_LEVELS}
 LEVEL_DERIVATION_VERSION = "askovo-level-derivation/1"
 LEVEL_MIN_SUBSTANTIVE_CHARS = 20
 OBSERVATION_MODES = ("context", "statement", "practice")

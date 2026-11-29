@@ -100,7 +100,8 @@ EVIDENCE_CAP = {
     "subjective_complaint": "E1",
     "unknown": "E0",
 }
-_LEVEL_ORDER = {"E0": 0, "E1": 1, "E2": 2, "E3": 3, "E4-": 4, "E4+": 5, "E5": 6}
+# 引用正本，不复制取值（见 `sure_engine.EVIDENCE_ORDER`）。
+_LEVEL_ORDER = sure_engine.EVIDENCE_ORDER
 _SEVERITY_BY_KIND = {
     "bug_reproduction": "high",
     "observed_behavior": "medium",
