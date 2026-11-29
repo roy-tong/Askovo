@@ -138,7 +138,11 @@ def normalize_input(raw: Any) -> Dict[str, Any]:
     product = raw.get("product") if isinstance(raw.get("product"), dict) else {}
     repo = str(product.get("repo") or "").strip()
     if not repo or "/" not in repo:
-        raise DecideError("product.repo is required as owner/name", "INPUT_REQUIRED")
+        raise DecideError(
+            "product.repo is required as owner/name for a repository-bound decision task",
+            "INPUT_REQUIRED",
+            'pass --repo owner/name, or use `askovo do "your question" --domain software` '
+            'for a natural-language research plan without a repository')
     kind = str(product.get("kind") or "github_repository")
     if kind != "github_repository":
         raise DecideError(

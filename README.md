@@ -73,7 +73,7 @@ Bring the research question to your agent — no task file or study config:
 
 > I want to build an AI billing product for indie developers. Research real user demand, competitors and substitutes, validate which needs are worth building, and give me a first product recommendation.
 
-The host agent restates the decision, success criteria and authorization boundary, then starts the research engine.
+The host agent restates the decision, success criteria and authorization boundary, then starts the research engine (`askovo do` is the underlying no-config entry).
 
 ### For developers
 
