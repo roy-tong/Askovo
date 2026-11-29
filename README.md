@@ -79,6 +79,8 @@ askovo decide status TASK_ID
 askovo decide brief TASK_ID --format md
 ```
 
+In an interactive terminal, `decide status` leads with the business result, open items and next step. Use `--format json` for the complete task and audit state; non-interactive output remains JSON.
+
 External collection requires source authorization. Human semantic review remains separate from candidate generation, and simulated users never become demand evidence.
 
 ## What is proven, and what comes next

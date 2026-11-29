@@ -12,6 +12,7 @@
 4. **规划一次**：按输入 hash 幂等——同一输入只会有一个 task、一份 study、一份 loop plan。
 5. **受门禁执行**：`--run` 只在人工 `loop authorize` 之后推进；decide 自己绝不 authorize、绝不调用 `loop assess`。
 6. **投影状态与产物**：C-01 状态字段、预算、缺口、partial Brief、Evidence Index、Validation Backlog 与 canonical 引用。
+7. **自动交付部分结果**：授权执行结束后，即使候选仍在等待人工语义审核，也自动写出带缺口的 Decision Brief；审核等待不再阻断已有成果交付，候选与证据状态保持不变。
 
 ## 2. 它不做什么
 
@@ -34,8 +35,9 @@ askovo loop authorize ./study --by "researcher-name"
 # 3) 恢复并推进（幂等：同一输入不会重复导入，也不会重采已完成数据）
 askovo decide start --task A-TASK-1A2B3C4D --run --workspace ./decide-workspace
 
-# 4) 查看状态（C-01 字段：next_actor / next_required_action / blocked_reason_code …）
+# 4) 查看业务交付摘要；机器读取或技术审计时显式取完整 JSON
 askovo decide status A-TASK-1A2B3C4D --workspace ./decide-workspace
+askovo decide status A-TASK-1A2B3C4D --workspace ./decide-workspace --format json
 
 # 5) 取结果：partial Brief + 证据索引 + 验证清单 + canonical 引用
 askovo decide brief A-TASK-1A2B3C4D --workspace ./decide-workspace --format md
@@ -44,18 +46,19 @@ askovo decide result A-TASK-1A2B3C4D --workspace ./decide-workspace
 # 6) 取消：之后不再读取、不再有外部效果
 askovo decide cancel A-TASK-1A2B3C4D --by owner --workspace ./decide-workspace
 
-# 7) 专家入口（A-02 显式拒绝，A-04 交付）
-askovo decide review A-TASK-1A2B3C4D --by product-owner   # exit 2, UNSUPPORTED_SCOPE
-askovo decide delta A-TASK-1A2B3C4D --since latest-accepted # exit 2, UNSUPPORTED_SCOPE
+# 7) 系统专业复核与增量复审
+askovo decide review A-TASK-1A2B3C4D --by product-owner
+askovo decide delta A-TASK-1A2B3C4D --since latest-accepted
 ```
 
-`--workspace` 缺省为 `$ASKOVO_DECIDE_HOME` 或 `./askovo-decide`；`--study` 缺省时在 `studies/<task_id>/` 下从模板脚手架一份。
+`--workspace` 缺省为 `$ASKOVO_DECIDE_HOME` 或 `./askovo-decide`；`--study` 缺省时在 `studies/<task_id>/` 下从模板脚手架一份。`status` 在交互终端默认展示业务结果、未完成事项和下一步；非交互输出保持完整 JSON，`--format md` 可显式选择摘要。摘要只是同一状态的展示层，不改变审核、授权或证据语义。
 
 退出码：
 
 | 码 | 含义 |
 | --- | --- |
-| 0 | 任务已登记/已规划/已推进，状态合法（含 `needs_input`、`interrupted`、`review_required`） |
+| 0 | 任务已登记/已规划/已推进，状态合法（含 `needs_input`、`interrupted`、`review_required`）；专业复核为 pass/needs_work |
+| 1 | 专业复核结论为 fail；复核记录已写出，但不是人类专家审核或业务失败判决 |
 | 2 | 输入、权限、来源或状态错误；stdout 是带 `reason_code` 的 JSON 拒绝，不是成功文档 |
 
 ## 4. 输入契约（PRD §2.2）
@@ -104,7 +107,9 @@ created → scoped → collecting → analyzed → review_required → brief_rea
 | `interrupted` | 上一动作结果未知，必须 reconcile | 检查 journal 后显式重规划 |
 | `cancelled` | 已取消，不再读取 | 新问题新建任务 |
 
-原因码取自 C-01 §3 注册表。decide 实际会发出：`INPUT_REQUIRED`（缺问题/文件/日期等事实）、`AUTH_REQUIRED`（缺授权或来源）、`REVIEW_REQUIRED`（候选待人工定级）、`UNSUPPORTED_SCOPE`（决策类型、来源或专家入口超出本工单）、`POLICY_DENIED`（取消后重跑、信封超出声明来源）、`ARTIFACT_PARTIAL`（Brief 有缺口）、`RATE_LIMITED`（连接器被目录阻断）、`INTERNAL_ERROR`（study 合同损坏或未知状态）。`STALE_SOURCE` 与 `INDETERMINATE_EXTERNAL_ACTION` 暂未映射，留给后续工单。
+原因码取自 C-01 §3 注册表。decide 实际会发出：`INPUT_REQUIRED`（缺问题/文件/日期等事实）、`AUTH_REQUIRED`（缺授权或来源）、`REVIEW_REQUIRED`（候选待人工定级）、`UNSUPPORTED_SCOPE`（决策类型或来源超出本工单）、`POLICY_DENIED`（取消后重跑、信封超出声明来源）、`ARTIFACT_PARTIAL`（Brief 有缺口）、`RATE_LIMITED`（连接器被目录阻断）、`INTERNAL_ERROR`（study 合同损坏或未知状态）。`STALE_SOURCE` 与 `INDETERMINATE_EXTERNAL_ACTION` 暂未映射，留给后续工单。
+
+`decide review` 调用确定性 `decision_review` 质量门，生成 `05-audit/decision-review.json|md` 并返回 pass / needs_work / fail。它只核对现有材料是否可验证、可证伪、覆盖与新鲜，不修改七节点链、候选、证据等级或人类审核记录；系统复核不能冒称独立人类专家复核。
 
 `status` 每次都必须返回 C-01 六字段 + `state`/`budget`：`next_actor`、`next_required_action`、`blocked_reason_code`、`last_updated_at`、`has_pending_external_effect`、`artifact_refs`。缺少明确下一步的 `review_required` 视为不达标。
 
@@ -127,7 +132,7 @@ created → scoped → collecting → analyzed → review_required → brief_rea
 | `askovo_decide_status` | `workspace`、`task_id` | 同一套 C-01 字段 |
 | `askovo_decide_result` | `workspace`、`task_id` | `brief` / `evidence_index` / `validation_backlog` / `canonical_refs` / `review_status` |
 
-三个入口复用 CLI 的编排函数（`askovo.py decide …`），不 fork 第二套行为；`review` / `delta` / `export` 属于专家入口，A-02 只做显式拒绝。
+三个入口复用 CLI 的编排函数（`askovo.py decide …`），不 fork 第二套行为；`review` 是系统确定性复核入口，`delta` 是增量复审入口，二者都不自动接受候选或提升证据。
 
 ## 8. 边界（必须一起读）
 

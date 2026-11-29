@@ -293,7 +293,7 @@ askovo decide cancel A-TASK-xxxxxxxx --by "<operator>"
 - Product states project the loop (`created → scoped → collecting → analyzed → review_required → brief_ready → delivered`; exceptions `needs_input|blocked|interrupted|cancelled`). Quote `status` instead of paraphrasing progress: it always carries `next_actor`, `next_required_action`, `blocked_reason_code`, `last_updated_at`, `has_pending_external_effect` and `artifact_refs`. Its `task_result` block follows `ovo.task-result/1`, separating external waits, user decisions, partial results and inability to complete while preserving evidence refs and `resume_ref`.
 - The record cap (`authorization.max_records`) is the loop envelope bound; a cancelled task refuses further runs with `POLICY_DENIED`; identical input resumes the same task, study and plan; an interrupted loop becomes `interrupted` and requires reconcile, never automatic replay.
 - The brief stays `partial` (`ARTIFACT_PARTIAL`) with every gap listed while any gap is open, and `decision_state` is `not_approved` — delivered research never means `decision_approved` or `hypothesis_validated`.
-- `decide review` / `decide delta` are refused with `UNSUPPORTED_SCOPE` until A-04; use `askovo review` or `askovo decide brief` meanwhile.
+- `decide review` runs the deterministic professional review over the existing study and writes `05-audit/decision-review.json|md`; it returns pass / needs_work / fail, never promotes evidence or claims independent human review. `decide delta` remains the incremental re-review path.
 
 ## Run an external adapter inside a bounded subprocess
 

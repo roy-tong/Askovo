@@ -3054,13 +3054,19 @@ def command_decide(args: argparse.Namespace) -> int:
         print(json.dumps({"status": "error", "reason": "%s: %s" % (type(exc).__name__, exc)},
                          ensure_ascii=False, indent=2))
         return 2
-    if action == "brief" and str(getattr(args, "format", "") or "") == "md":
+    output_format = str(getattr(args, "format", "") or "auto")
+    if action == "brief" and output_format == "md":
         print(document.get("markdown") or "")
+    elif action == "status" and (output_format == "md" or
+                                 (output_format == "auto" and sys.stdout.isatty())):
+        print(decide.status_markdown(document))
     else:
         print(json.dumps(document, ensure_ascii=False, indent=2))
     # A-04's stale gate must hold on every entry, not only `askovo brief`:
     # a stale decision is a valid but undeliverable research status (exit 1).
     if action in ("brief", "result") and document.get("artifact_status") == "stale":
+        return 1
+    if action == "review" and document.get("review_status") == "fail":
         return 1
     return 0
 
@@ -6751,8 +6757,9 @@ def build_parser() -> argparse.ArgumentParser:
                                     "human authorization")
     decide_parser.add_argument("--dry-run", action="store_true",
                                help="start: explicit dry run (the default); plans without reading")
-    decide_parser.add_argument("--format", default="json", choices=("json", "md"),
-                               help="brief: output format (default json)")
+    decide_parser.add_argument("--format", default="auto", choices=("auto", "json", "md"),
+                               help="status: business summary in a terminal, JSON otherwise; "
+                                    "brief: Markdown only with md (default auto)")
     decide_parser.add_argument("--by", default="", help="cancel/review: named operator")
     decide_parser.add_argument("--since", default="", help="delta: baseline, e.g. latest-accepted")
     decide_parser.set_defaults(func=command_decide)

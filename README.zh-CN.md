@@ -79,6 +79,8 @@ askovo decide status TASK_ID
 askovo decide brief TASK_ID --format md
 ```
 
+在交互终端中，`decide status` 默认先展示业务结果、未完成事项和下一步。使用 `--format json` 查看完整任务与审计状态；非交互输出仍为 JSON。
+
 外部采集需要来源授权。候选生成与人工语义复核保持分离，模拟用户永远不会成为需求证据。
 
 ## 已经证明什么，下一步验证什么

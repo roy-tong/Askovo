@@ -318,13 +318,29 @@ class DecideRunTests(DecideHelpers, unittest.TestCase):
 
     def test_state_machine_happy_path_order(self) -> None:
         task_id, payload = self.run_full(decision_task(self.dir))
-        self.assertEqual("review_required", payload["state"])
+        self.assertEqual("brief_ready", payload["state"])
         task = json.loads((self.workspace / "tasks" / task_id / "task.json")
                           .read_text(encoding="utf-8"))
         states = [entry["state"] for entry in task["phase_history"]]
-        self.assertEqual(["created", "scoped", "collecting", "analyzed", "review_required"],
-                         states[:5])
+        self.assertEqual(["created", "scoped", "collecting", "analyzed", "review_required",
+                          "brief_ready"], states[:6])
         self.assertNotIn("delivered", states)
+
+    def test_run_auto_delivers_partial_brief_without_auto_assessing_candidates(self) -> None:
+        task_id, payload = self.run_full(decision_task(self.dir))
+        self.assertEqual("brief_ready", payload["state"])
+        self.assertEqual("partial_result", payload["task_result"]["status"])
+        brief_path = self.workspace / "tasks" / task_id / "brief.md"
+        self.assertTrue(brief_path.is_file())
+        brief = json.loads((self.workspace / "tasks" / task_id / "brief.json").read_text(encoding="utf-8"))
+        self.assertEqual("partial", brief["artifact_status"])
+        self.assertEqual("ARTIFACT_PARTIAL", brief["reason_code"])
+        loop = self.loop_state()
+        self.assertEqual([], loop.get("evaluations") or [])
+        candidates = json.loads(
+            (self.study / "04-findings" / "loop-candidates.json").read_text(encoding="utf-8"))
+        self.assertTrue(candidates["candidates"])
+        self.assertTrue(all(row["status"] == "proposed" for row in candidates["candidates"]))
 
     def test_record_cap_is_never_exceeded(self) -> None:
         task = decision_task(self.dir)
@@ -373,7 +389,7 @@ class DecideRunTests(DecideHelpers, unittest.TestCase):
         # resume after completion: no re-run, no duplicate candidates
         completed, payload = self.start_bound(task, "--task", first_id, "--run", name="second.json")
         self.assertEqual(0, completed.returncode, payload)
-        self.assertEqual("review_required", payload["state"])
+        self.assertEqual("brief_ready", payload["state"])
         loop_after = self.loop_state()
         self.assertEqual(records_first, loop_after["totals"]["records"])
         self.assertEqual(rounds_first, len(loop_after.get("rounds") or []))
@@ -387,12 +403,12 @@ class DecideRunTests(DecideHelpers, unittest.TestCase):
         task_id, _ = self.run_full(task)
         state_path = self.workspace / "tasks" / task_id / "task.json"
         before = json.loads(state_path.read_text(encoding="utf-8"))
-        self.assertEqual("review_required", before["state"])
+        self.assertEqual("brief_ready", before["state"])
         # A dry start is read-only: same input, same task, no phase added.
         completed, payload = self.start_bound(task)
         self.assertEqual(0, completed.returncode, payload)
-        self.assertEqual("review_required", payload["state"])
-        self.assertEqual("human_reviewer", payload["next_actor"])
+        self.assertEqual("brief_ready", payload["state"])
+        self.assertEqual("business_owner", payload["next_actor"])
         self.assertNotIn("loop authorize", payload["next_required_action"],
                          "a collected task must not regress to the authorization gate")
         after = json.loads(state_path.read_text(encoding="utf-8"))
@@ -454,9 +470,9 @@ class DecideStatusAndBriefTests(DecideHelpers, unittest.TestCase):
         self.assertIn("loop authorize", payload["next_required_action"])
         task_id, _ = self.run_full(decision_task(self.dir))
         _, payload = self.status(task_id)
-        self.assertEqual("review_required", payload["state"])
+        self.assertEqual("brief_ready", payload["state"])
         self.assertEqual("REVIEW_REQUIRED", payload["blocked_reason_code"])
-        self.assertEqual("human_reviewer", payload["next_actor"])
+        self.assertEqual("business_owner", payload["next_actor"])
         self.assertFalse(payload["has_pending_external_effect"])
         self.assertTrue(payload["gaps"]["total"] >= 1, "status must locate the remaining gaps")
 
@@ -478,19 +494,30 @@ class DecideStatusAndBriefTests(DecideHelpers, unittest.TestCase):
         self.assertEqual("brief_ready", task["state"])
         self.assertTrue((self.workspace / "tasks" / task_id / "brief.md").is_file())
 
-    def test_review_is_an_explicit_stub(self) -> None:
-        # `decide delta` used to be refused here too. A-05 (PRD §3 A-05 +
-        # §10.2 decision delta) implements it, so only the expert `review`
-        # entry still refuses; delta is covered by tests/test_research_delta.py.
-        _, payload = self.start_bound(decision_task(self.dir))
-        task_id = payload["task_id"]
+    def test_review_generates_system_professional_review_without_promoting_evidence(self) -> None:
+        task_id, _ = self.run_full(decision_task(self.dir))
+        reasoning_path = self.study / "04-findings" / "product-reasoning.json"
+        reasoning_before = reasoning_path.read_bytes()
+        candidates_before = (self.study / "04-findings" / "loop-candidates.json").read_bytes()
         completed = run_cli("review", task_id, "--workspace", str(self.workspace),
                             "--by", "owner", "--since", "latest-accepted")
-        self.assertEqual(2, completed.returncode, "review")
+        self.assertIn(completed.returncode, (0, 1), completed.stdout + completed.stderr)
         body = json.loads(completed.stdout)
-        self.assertEqual("UNSUPPORTED_SCOPE", body["reason_code"], "review")
-        self.assertIn("后续工单", body["reason"])
-        self.assertNotEqual("ok", body.get("status"))
+        self.assertEqual("askovo.decision-review-system", body["kind"])
+        self.assertTrue(body["system_review"])
+        self.assertFalse(body["human_review"])
+        self.assertTrue(body["canonical_evidence_unchanged"])
+        self.assertIn(body["review_status"], ("pass", "needs_work", "fail"))
+        self.assertTrue(body["review"]["items"])
+        self.assertTrue((self.study / "05-audit" / "decision-review.json").is_file())
+        self.assertTrue((self.study / "05-audit" / "decision-review.md").is_file())
+        task = json.loads((self.workspace / "tasks" / task_id / "task.json")
+                          .read_text(encoding="utf-8"))
+        self.assertIn("review_json", task["artifacts"])
+        self.assertEqual("brief_ready", task["state"])
+        self.assertEqual(reasoning_before, reasoning_path.read_bytes())
+        self.assertEqual(candidates_before,
+                         (self.study / "04-findings" / "loop-candidates.json").read_bytes())
 
 
 class DecideMcpTests(DecideHelpers, unittest.TestCase):
@@ -508,7 +535,7 @@ class DecideMcpTests(DecideHelpers, unittest.TestCase):
         )
         status_payload = tool_payload(responses[0])
         self.assertEqual(0, status_payload["exit_code"])
-        self.assertEqual("review_required", status_payload["result"]["state"])
+        self.assertEqual("brief_ready", status_payload["result"]["state"])
         for field in ("next_actor", "next_required_action", "blocked_reason_code",
                       "has_pending_external_effect", "artifact_refs"):
             self.assertIn(field, status_payload["result"])
