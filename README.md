@@ -6,9 +6,11 @@
 
 # Askovo
 
-**Discover the demand you did not know existed.**
+**Build what people actually need.**
 
-Askovo is an AI-native research service for product teams. Bring a product idea, an assumption or a live product. Your agent can use Askovo to find real user and market evidence, test demand and revisit the decision as the evidence changes.
+Open-source AI product research and demand validation. Discover real user needs, test product hypotheses, and make better product decisions.
+
+Askovo is an AI-native product research and validation service for founders, product teams and builders. Bring a product idea, an assumption or a live product. Your agent uses Askovo to find real user and market evidence, test demand and revisit the decision as the evidence changes.
 
 [OVO unified website](https://roy-tong.github.io/ovo/) · [Decision replay](https://roy-tong.github.io/Askovo/en/examples/decision-replay.html) · [Quickstart](docs/quickstart.md) · [Current capabilities](docs/feature-status.md)
 
@@ -18,11 +20,24 @@ Askovo is an AI-native research service for product teams. Bring a product idea,
 [![PyPI](https://img.shields.io/pypi/v/askovo)](https://pypi.org/project/askovo/)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-## A general agent can design the study. Askovo brings back the evidence.
+## Why we exist
+
+AI is expanding what one person is responsible for faster than it is expanding their expertise. A product manager can now ship software; an engineer can now start a company. But using AI is not the same as knowing how to research a market, judge a sample or validate a demand.
+
+The result is an **expertise gap**: people are asked to make professional product decisions without the professional research capability those decisions require. Askovo exists to close that gap — by turning market research, user research and demand validation into a service anyone can delegate.
+
+## The problem: a general agent can design the study. Askovo brings back the evidence.
 
 A plausible answer is cheap when the model already has enough context. The expensive part is finding the user who disagrees, the substitute people already rely on, the behavior that contradicts the pitch, and the result that should change the roadmap.
 
-Askovo gives the agent you already use a research service with provenance, counterevidence, validation records and durable decision state.
+Research design and judgment are increasingly covered by general LLMs. Real research execution, data acquisition and demand validation are not. That is where Askovo concentrates.
+
+## What you get
+
+- **Discover the Demand.** Find real user needs instead of summarizing what is already known.
+- **Understand the Market.** Map users, competitors, substitutes and unmet demand.
+- **Validate the Hypothesis.** Reduce product uncertainty through actual research and experiments.
+- **Improve the Decision.** Turn research into product scope, trade-offs and resource choices.
 
 ### Three research services
 
@@ -34,18 +49,13 @@ Askovo gives the agent you already use a research service with provenance, count
 
 The first service creates the magic moment: **“I found something important that I did not know.”** The second helps a real decision. The third keeps the decision current.
 
-## The goal is not a better-looking report
+## Real example: 109,429 comments changed the build order
 
-A good first result changes what the team does next:
+One real research project analyzed **109,429 deduplicated comments across 8 communities over 24 months**. It moved the product sequence from dedicated hardware to software and export validation first. That is a convenience sample, not a user count or a market-share estimate.
 
-- **Find the unknown.** Real user discussions and alternatives reveal needs that were absent from the original brief.
-- **Test the assumption.** Concept, prototype, diary and price-sensitivity records stay distinct from actual payment or market prevalence.
-- **Change or reaffirm a decision.** The Decision Brief keeps support, counterexamples and unknowns beside the recommendation.
-- **Review it again.** New evidence triggers a bounded re-review instead of quietly rewriting an old conclusion.
+A good first result changes what the team does next: find the unknown, test the assumption, change or reaffirm a decision, and review it again when new evidence arrives. [Inspect the research method](docs/product-reasoning.md) · [See how a counterexample changes a decision](https://roy-tong.github.io/Askovo/en/examples/decision-replay.html).
 
-One real research project analyzed **109,429 deduplicated comments across 8 communities over 24 months**. It moved the product sequence from dedicated hardware to software and export validation first. That is a convenience sample, not a user count or a market-share estimate. [Inspect the research method](docs/product-reasoning.md).
-
-## Built for agents to compose, not for people to learn another workflow
+## How it works
 
 Your host agent decides the research path. Askovo supplies the capabilities and the rules that protect research quality:
 
@@ -55,9 +65,7 @@ Your host agent decides the research path. Askovo supplies the capabilities and 
 4. **Validate when evidence is insufficient.** Use participant screening and local experiment runtimes where appropriate; public recruitment and deployment require separately authorized services.
 5. **Deliver and revisit.** Produce a Decision Brief, record the owner’s choice and reopen it when new evidence arrives.
 
-CLI, Agent Skill and MCP share the same research engine. Use the high-level decision entry or compose collection, analysis, experiments and evidence exports as atomic capabilities.
-
-## Run the offline sample
+## Quick start
 
 ```bash
 # Stable
@@ -69,27 +77,62 @@ askovo demo<!--/OVO:askovo-preview-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 ```
 
-The synthetic sample shows how a study becomes a reviewable product judgment. [See how a counterexample changes a decision](https://roy-tong.github.io/Askovo/en/examples/decision-replay.html).
-
 For a whole decision task:
 
 ```bash
 askovo decide start --input task.json
 askovo decide status TASK_ID
 askovo decide brief TASK_ID --format md
+askovo decide review TASK_ID --by "$USER"
 ```
 
 In an interactive terminal, `decide status` leads with the business result, open items and next step. Use `--format json` for the complete task and audit state; non-interactive output remains JSON.
 
-External collection requires source authorization. Human semantic review remains separate from candidate generation, and simulated users never become demand evidence.
+## Integrations
 
-## What is proven, and what comes next
+CLI, Agent Skill and MCP share the same research engine. Use the high-level `decide` entry, or compose collection, analysis, experiments and evidence exports as atomic capabilities.
+
+- [CLI reference](docs/cli.md)
+- [Agent Skill](skills/askovo/SKILL.md)
+- [Platforms and connectors](docs/connectors.md)
+
+## Quality and trust
+
+- External collection requires source authorization; unauthorized collection stops instead of substituting synthetic answers.
+- Human semantic review stays separate from candidate generation, and simulated users never become demand evidence.
+- `decide review` is a deterministic system quality gate over existing material. It is not an independent human expert review, a demand proof or an evidence promotion.
+- A local experiment or a passed structural check is not recruitment, demand proof or product acceptance.
+
+## Research and philosophy
+
+Askovo stands on decades of research and product-decision practice, not on a better prompt:
+
+| Tradition | What it contributes |
+| --- | --- |
+| Nielsen / Ipsos / Kantar | Sampling, representativeness, demand reality |
+| Jobs to be Done | The work users are actually trying to get done |
+| Digital analytics | Observed behavior over stated preference |
+| Lean Startup / A/B testing | Cheap, real tests of product assumptions |
+| Product discovery | Turning research into product decisions |
+| Deep Research | Automating the heavy information work |
+
+The long-term goal is an **autonomous product research and validation service** — closer to an AI-native product research team than to an AI research assistant.
+
+## Roadmap
 
 - **Available now:** research collection and imports, evidence provenance, counterexample review, Decision Briefs, participant screening, local survey/landing/prototype/diary runtimes, research watches and proof exports.
 - **Being validated next:** real participant recruitment, public experiment hosting, richer product-event sources and continuous host-led research.
 - **Still to prove with users:** independent first-task success, a second decision review by the same owner and repeated external adoption.
 
-See [feature status](docs/feature-status.md) for the implementation boundary. A local experiment or a passed structural check is not recruitment, demand proof or product acceptance.
+See [feature status](docs/feature-status.md) for the implementation boundary.
+
+## OVO ecosystem
+
+OVO is AI-native professional services for the three problems that surround building a product:
+
+- **Askovo** — research and validation: decide what is worth building.
+- **Growovo** — go-to-market and growth: help the product find real users.
+- **Verovo** — economic measurement: know what the work cost and what it was worth.
 
 ## Continue
 

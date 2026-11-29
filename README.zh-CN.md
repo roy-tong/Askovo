@@ -6,90 +6,133 @@
 
 # Askovo
 
-**发现那些你原本不知道的真实需求。**
+**发现真实需求，验证产品想法。**
 
-Askovo 是一项 AI Native 研究服务，面向需要做产品决定的团队。带来一个产品想法、一项待验证假设或一个已上线产品。你的 Agent 可以借助 Askovo 找到真实用户与市场证据、检验需求，并在证据变化时重新复审决定。
+开源 AI 产品研究与需求验证服务。发现真实用户需求，检验产品假设，做出更好的产品决策。
 
-[OVO 统一官网](https://roy-tong.github.io/ovo/) · [决定重放](https://roy-tong.github.io/Askovo/examples/decision-replay.html) · [快速开始](docs/quickstart.md) · [当前能力](docs/feature-status.md)
+Askovo 是面向创业者、产品团队和创造者的 AI 原生产品研究与需求验证服务。带来一个产品想法、一个假设或一个已上线产品；你的 Agent 用 Askovo 找到真实用户与市场证据、验证需求，并在证据变化时复审决定。
 
-**关注进展：** [X @elliwoodtong](https://x.com/elliwoodtong) · [加入 OVO Discord](https://discord.gg/UqrM8MCXb)
+[OVO 统一官网](https://roy-tong.github.io/ovo/) · [决策重放](https://roy-tong.github.io/Askovo/examples/decision-replay.html) · [快速开始](docs/quickstart.md) · [当前能力](docs/feature-status.md)
+
+**关注研发进展：**[X @elliwoodtong](https://x.com/elliwoodtong) · [加入 OVO Discord](https://discord.gg/UqrM8MCXb)
 
 [![CI](https://github.com/roy-tong/Askovo/actions/workflows/tests.yml/badge.svg)](https://github.com/roy-tong/Askovo/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/askovo)](https://pypi.org/project/askovo/)
 [![License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
-## 通用 Agent 能设计研究，Askovo 带回真实证据
+## 为什么需要 Askovo
 
-当模型已经拥有足够上下文，生成一个看似合理的答案并不昂贵。真正昂贵的是找到不同意见的用户、人们已经在用的替代方案、与产品宣讲相矛盾的行为，以及那个应该改变研发顺序的结果。
+AI 扩大个体职责的速度，快于它扩大专业能力的速度。产品经理现在能独立开发软件，工程师现在能创办公司。但会用 AI，不等于懂得研究市场、判断样本或验证需求。
 
-Askovo 为你正在使用的 Agent 提供一套研究服务：来源追踪、反证、验证记录和可持续复审的决定状态。
+这就形成了一个**专业能力缺口**：人们被要求做出专业的产品决策，却不具备这些决策所需的专业研究能力。Askovo 的存在就是为了补上这个缺口——把市场研究、用户研究和需求验证，变成任何人都可以委托的服务。
 
-### 三种研究服务
+## 问题所在：通用 Agent 能设计研究，Askovo 把证据带回来
 
-| 服务 | 最小输入 | 业务交付 |
+当模型已经有足够上下文时，一个看似合理的答案很便宜。真正昂贵的是找到那个不同意的用户、人们已经在用的替代方案、与产品宣传相矛盾的行为，以及那个应该改变研发路线的结果。
+
+研究设计与判断正越来越多地被通用 LLM 覆盖；真实的研究执行、数据获取和需求验证则没有。这正是 Askovo 集中投入的地方。
+
+## 你会得到什么
+
+- **发现真实需求。** 找到真实用户需求，而不只是总结已有信息。
+- **理解市场。** 看清用户、竞品、替代方案和尚未满足的需求。
+- **验证假设。** 通过真实研究和实验降低产品决策的不确定性。
+- **改善决策。** 把研究转化为产品范围、取舍和资源分配。
+
+### 三项研究服务
+
+| 服务 | 从什么开始 | 业务交付 |
 | --- | --- | --- |
-| **Opportunity Research** | 一个行业、技术或产品想法 | 真实用户问题、现有替代方案、反证，以及有实证基础的机会判断 |
-| **Demand Validation** | 一项需求假设或产品概念 | 参与者筛选、本地实验契约、概念/原型观察和明确的验证结果 |
-| **Product Intelligence** | 一个已上线产品 | 持续研究 Watch、增量证据，以及不断变化的用户、竞品和需求图景 |
+| **机会研究** | 一个行业、技术或产品想法 | 真实用户问题、现有替代方案、反例和有证据支撑的机会判断 |
+| **需求验证** | 一个需求假设或产品概念 | 参与者筛选、本地实验合同、概念/原型观察和明确的验证结果 |
+| **产品情报** | 一个已上线产品 | 持久研究 Watch、增量证据，以及对用户、竞品和需求的持续更新 |
 
-第一项服务创造第一次惊喜：**“我发现了原本不知道的重要问题。”** 第二项帮助真实决定，第三项让决定随证据持续更新。
+第一项服务创造那个关键时刻：**“我发现了一个之前不知道的重要问题。”** 第二项帮助真实决策，第三项让决策保持最新。
 
-## 目标不是生成更好看的报告
+## 真实案例：109,429 条评论改变了研发顺序
 
-一个好的首次结果，会改变团队接下来做什么：
+一个真实研究项目分析了 **8 个社区、24 个月内的 109,429 条去重评论**，把产品顺序从先做专用硬件，改为先验证软件与导出。这是便利样本，不是用户数量，也不是市场份额估计。
 
-- **发现未知。** 真实用户讨论和替代方案，让原始 brief 里没有的问题浮出来。
-- **检验假设。** 概念、原型、日记和价格敏感记录，始终与真实支付和市场普遍性分开。
-- **改变或维持决定。** Decision Brief 把支持、反例和未知项放在建议旁边。
-- **再次复审。** 新证据触发有边界的复审，而不是悄悄改写旧结论。
+好的首个结果会改变团队接下来做什么：发现未知、检验假设、改变或确认决定，并在新证据到来时重新复审。[查看研究方法](docs/product-reasoning.md) · [看一条反例如何改变决定](https://roy-tong.github.io/Askovo/examples/decision-replay.html)。
 
-一个真实研究项目分析了 **8 个社区、24 个月内的 109,429 条去重评论**。它把产品顺序从“先做专用硬件”改为“先验证软件和导出”。这是便利样本，不是用户数，也不是市场份额估算。[查看研究方法](docs/product-reasoning.md)。
+## 如何工作
 
-## 让 Agent 自由组合能力，而不是再学一套工作流
+宿主 Agent 决定研究路径，Askovo 提供能力和保护研究质量的规则：
 
-由宿主 Agent 决定研究路径，Askovo 提供可组合能力和保护研究质量的约束：
+1. **框定有投入代价的决定。** 从一个真实选择开始，而不是泛泛的研究提示。
+2. **获取缺失的信息。** 采集公开材料，或导入已授权的客户反馈、访谈和产品记录。
+3. **挑战答案。** 为每个候选保留原始材料、替代解释和覆盖缺口。
+4. **证据不足时验证。** 在适当场景使用参与者筛选和本地实验运行时；公开招募与部署需要单独授权的服务。
+5. **交付并复审。** 生成 Decision Brief，记录负责人的选择，并在新证据到来时重新打开。
 
-1. **定义有投入代价的决定。** 从真实产品选择开始，而不是泛泛地“做一份研究”。
-2. **取得缺失材料。** 采集公开内容，或导入已授权的客户反馈、访谈和产品记录。
-3. **主动寻找反证。** 让每个候选方向都保留原文、替代解释和覆盖缺口。
-4. **证据不足时继续验证。** 按需使用参与者筛选和本地实验运行时；公开招募和部署需要单独授权的外部服务。
-5. **交付并复审。** 生成 Decision Brief，记录负责人的选择，在新证据到来时重新打开决定。
-
-CLI、Agent Skill 和 MCP 共用同一研究引擎。既可以使用高阶决定入口，也可以把采集、分析、实验和证据导出作为原子能力自由组合。
-
-## 运行离线样例
+## 快速开始
 
 ```bash
-# 稳定版
+# Stable
 <!--OVO:askovo-stable-->pipx install askovo==2.25.2
 askovo demo<!--/OVO:askovo-stable-->
-# 预发行验收版
+# Preview（预发行验收）
 <!--OVO:askovo-preview-->pipx install askovo==2.25.2
 askovo demo<!--/OVO:askovo-preview-->
-askovo do "要不要为小团队重做新手引导？" --domain software --dry-run
+askovo do "要不要为小团队重做 onboarding？" --domain software --dry-run
 ```
 
-这个合成样例展示一项研究如何变成可复核的产品判断。[看看一条反证如何改变决定](https://roy-tong.github.io/Askovo/examples/decision-replay.html)。
-
-处理一项完整决定任务：
+针对完整决策任务：
 
 ```bash
 askovo decide start --input task.json
 askovo decide status TASK_ID
 askovo decide brief TASK_ID --format md
+askovo decide review TASK_ID --by "$USER"
 ```
 
-在交互终端中，`decide status` 默认先展示业务结果、未完成事项和下一步。使用 `--format json` 查看完整任务与审计状态；非交互输出仍为 JSON。
+在交互终端中，`decide status` 优先展示业务结果、未决事项和下一步。用 `--format json` 获取完整任务与审计状态；非交互输出保持 JSON。
 
-外部采集需要来源授权。候选生成与人工语义复核保持分离，模拟用户永远不会成为需求证据。
+## 集成方式
 
-## 已经证明什么，下一步验证什么
+CLI、Agent Skill 和 MCP 共享同一个研究引擎。可以使用高阶 `decide` 入口，也可以把采集、分析、实验和证据导出组合为原子能力。
 
-- **当前可用：** 研究采集与导入、证据溯源、反证复核、Decision Brief、参与者筛选、本地问卷/落地页/原型/日记实验、研究 Watch 和 Proof 导出。
-- **下一步验证：** 真实参与者招募、公网实验托管、更多产品事件数据源，以及由宿主 Agent 主导的持续研究。
-- **仍待用户证明：** 外部用户独立完成首次任务、同一负责人进行第二次决定复审，以及持续的外部采用。
+- [CLI 参考](docs/cli.md)
+- [Agent Skill](skills/askovo/SKILL.md)
+- [平台与连接器](docs/connectors.md)
 
-实现边界见[功能状态](docs/feature-status.md)。本地实验或结构检查通过，不代表已经完成招募、需求证明或产品验收。
+## 质量与信任
+
+- 外部采集需要来源授权；未授权采集会停止，不会用合成答案替代。
+- 人工语义审核与候选生成分离；模拟用户永远不会成为需求证据。
+- `decide review` 是对现有材料的确定性系统质量门禁，不是独立人类专家审核，不是需求证明，也不提升证据等级。
+- 本地实验或结构检查通过，不等于完成招募、需求证明或产品验收。
+
+## 研究方法与产品哲学
+
+Askovo 建立在数十年的研究与产品决策实践之上，而不是一个更好的 Prompt：
+
+| 方法传统 | 对 Askovo 的贡献 |
+| --- | --- |
+| Nielsen / Ipsos / Kantar | 抽样、代表性、需求真实性 |
+| Jobs to be Done | 用户真正想完成的工作 |
+| 数字化分析 | 实际行为优于口头表达 |
+| 精益创业 / A/B 测试 | 用低成本真实实验检验产品假设 |
+| 产品发现 | 把研究转化为产品决策 |
+| Deep Research | 自动化大量基础信息工作 |
+
+长期目标是**自主产品研究与需求验证服务**——更接近一个 AI 原生产品研究团队，而不是一个 AI 研究助手。
+
+## 路线图
+
+- **当前可用：** 研究采集与导入、证据溯源、反例复审、Decision Brief、参与者筛选、本地问卷/落地页/原型/日记运行时、研究 Watch 和证明导出。
+- **下一步验证：** 真实参与者招募、公开实验托管、更丰富的产品事件来源和持续的宿主研究。
+- **仍需用户证明：** 独立首任务成功、同一负责人的第二次决策复审和重复的外部采用。
+
+实现边界见[功能状态](docs/feature-status.md)。
+
+## OVO 产品生态
+
+OVO 是围绕产品建设的 AI 原生专业服务，分别解决三个问题：
+
+- **Askovo** — 研究与验证：判断什么值得做。
+- **Growovo** — 市场进入与增长：让产品找到真实用户。
+- **Verovo** — 经济度量：知道工作花了多少钱、值不值。
 
 ## 继续了解
 
@@ -101,4 +144,4 @@ askovo decide brief TASK_ID --format md
 - [CLI 参考](docs/cli.md)
 - [Agent Skill](skills/askovo/SKILL.md) · [llms.txt](llms.txt) · [AGENTS.md](AGENTS.md)
 
-Askovo 以 MIT 协议开源。通过[任务页](https://roy-tong.github.io/Askovo/first-look.html)带来一项有投入代价的产品决定，或在 [GitHub](https://github.com/roy-tong/Askovo/issues) 提交可复现的问题。
+Askovo 以 MIT 开源。通过[任务页](https://roy-tong.github.io/Askovo/first-look.html)带来一个有投入代价的产品决定，或在 [GitHub](https://github.com/roy-tong/Askovo/issues) 开一个可复现的 Issue。
