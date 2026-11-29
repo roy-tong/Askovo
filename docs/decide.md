@@ -43,6 +43,10 @@ askovo decide status A-TASK-1A2B3C4D --workspace ./decide-workspace --format jso
 askovo decide brief A-TASK-1A2B3C4D --workspace ./decide-workspace --format md
 askovo decide result A-TASK-1A2B3C4D --workspace ./decide-workspace
 
+# 5b) 工程交付：把验证动作投影为可执行的 Engineering Backlog
+askovo decide backlog A-TASK-1A2B3C4D --workspace ./decide-workspace
+askovo decide backlog A-TASK-1A2B3C4D --workspace ./decide-workspace --format md
+
 # 6) 取消：之后不再读取、不再有外部效果
 askovo decide cancel A-TASK-1A2B3C4D --by owner --workspace ./decide-workspace
 

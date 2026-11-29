@@ -519,6 +519,31 @@ class DecideStatusAndBriefTests(DecideHelpers, unittest.TestCase):
         self.assertEqual(candidates_before,
                          (self.study / "04-findings" / "loop-candidates.json").read_bytes())
 
+    def test_backlog_projects_engineering_items_without_promoting_evidence(self) -> None:
+        task_id, _ = self.run_full(decision_task(self.dir))
+        completed = run_cli("backlog", task_id, "--workspace", str(self.workspace),
+                            "--format", "json")
+        self.assertIn(completed.returncode, (0, 1), completed.stdout + completed.stderr)
+        payload = json.loads(completed.stdout)
+        self.assertEqual("askovo.engineering-backlog", payload["kind"])
+        self.assertEqual(task_id, payload["task_id"])
+        self.assertTrue(payload["items"], "a backlog must contain at least one item")
+        for item in payload["items"]:
+            self.assertTrue(item["id"].startswith("A-BL-"))
+            self.assertTrue(item["title"])
+            self.assertIn(item["priority"], ("P0", "P1", "P2"))
+            self.assertIn("source", item)
+        self.assertIn("boundary", payload)
+        self.assertNotEqual("approved", payload.get("decision_state"),
+                            "a backlog never approves the decision")
+        task_after = json.loads((self.workspace / "tasks" / task_id / "task.json")
+                                .read_text(encoding="utf-8"))
+        self.assertEqual("brief_ready", task_after["state"],
+                         "backlog never changes the decision state")
+        md = run_cli("backlog", task_id, "--workspace", str(self.workspace), "--format", "md")
+        self.assertIn(md.returncode, (0, 1), md.stdout + md.stderr)
+        self.assertIn("# Engineering Backlog", md.stdout)
+
 
 class DecideMcpTests(DecideHelpers, unittest.TestCase):
 

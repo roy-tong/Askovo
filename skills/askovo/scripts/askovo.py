@@ -3030,6 +3030,9 @@ def command_decide(args: argparse.Namespace) -> int:
                                     fmt=str(getattr(args, "format", "") or "json"))
         elif action == "result":
             document = decide.result(workspace, task_id)
+        elif action == "backlog":
+            document = decide.backlog(workspace, task_id,
+                                      fmt=str(getattr(args, "format", "") or "json"))
         elif action == "cancel":
             document = decide.cancel(workspace, task_id,
                                      by=str(getattr(args, "by", "") or ""))
@@ -3057,6 +3060,8 @@ def command_decide(args: argparse.Namespace) -> int:
     output_format = str(getattr(args, "format", "") or "auto")
     if action == "brief" and output_format == "md":
         print(document.get("markdown") or "")
+    elif action == "backlog" and output_format == "md":
+        print(document.get("markdown") or "")
     elif action == "status" and (output_format == "md" or
                                  (output_format == "auto" and sys.stdout.isatty())):
         print(decide.status_markdown(document))
@@ -3064,7 +3069,7 @@ def command_decide(args: argparse.Namespace) -> int:
         print(json.dumps(document, ensure_ascii=False, indent=2))
     # A-04's stale gate must hold on every entry, not only `askovo brief`:
     # a stale decision is a valid but undeliverable research status (exit 1).
-    if action in ("brief", "result") and document.get("artifact_status") == "stale":
+    if action in ("brief", "result", "backlog") and document.get("artifact_status") == "stale":
         return 1
     if action == "review" and document.get("review_status") == "fail":
         return 1
@@ -6718,10 +6723,11 @@ def build_parser() -> argparse.ArgumentParser:
              "the authorized research loop (dry run by default; never authorizes or assesses)",
     )
     decide_parser.add_argument(
-        "action", choices=("start", "status", "result", "brief", "review", "delta", "cancel"),
+        "action", choices=("start", "status", "result", "brief", "backlog", "review", "delta",
+                           "cancel"),
         help="start = register/plan; status = C-01 projection; result = brief + evidence index "
-             "+ validation backlog; brief = partial decision brief; review/delta = expert "
-             "entries (explicitly unsupported in A-02); cancel = stop reading")
+             "+ validation backlog; brief = partial decision brief; backlog = engineering "
+             "backlog projection; review/delta = expert entries; cancel = stop reading")
     decide_parser.add_argument("task_id", nargs="?", default="",
                                help="task id for status/review/brief/delta/cancel")
     decide_parser.add_argument("--workspace", default="",
@@ -7630,7 +7636,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-DECIDE_ACTIONS = ("start", "status", "result", "brief", "review", "delta", "cancel")
+DECIDE_ACTIONS = ("start", "status", "result", "brief", "backlog", "review", "delta", "cancel")
 
 CLI_COMMANDS = {
     "init", "plan", "signals", "lexicon", "report", "demo", "route", "mode", "explore",

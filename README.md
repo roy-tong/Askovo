@@ -83,6 +83,7 @@ For a whole decision task:
 askovo decide start --input task.json
 askovo decide status TASK_ID
 askovo decide brief TASK_ID --format md
+askovo decide backlog TASK_ID --format md
 askovo decide review TASK_ID --by "$USER"
 ```
 
