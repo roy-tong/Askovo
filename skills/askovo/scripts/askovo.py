@@ -7268,7 +7268,7 @@ def build_parser() -> argparse.ArgumentParser:
     semantic_validate.set_defaults(func=semantic_candidates.cmd_validate)
 
     metric_parser = subparsers.add_parser(
-        "metric", help="map the chain's need.measure to the ovo family metric contract (Growovo gauge + Verovo criteria)"
+        "metric", help="map the chain's need.measure to the OVO Lab metric contract (Growovo gauge + Verovo criteria)"
     )
     metric_sub = metric_parser.add_subparsers(dest="metric_action", required=True)
     metric_map = metric_sub.add_parser("map", help="write metric-map.json from the canonical chain")

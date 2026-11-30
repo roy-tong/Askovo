@@ -12,9 +12,9 @@
 
 Askovo 是面向创业者、产品团队和创造者的 AI 原生产品研究与需求验证服务。带来一个产品想法、一个假设或一个已上线产品；你的 Agent 用 Askovo 找到真实用户与市场证据、验证需求，并在证据变化时复审决定。
 
-[OVO 统一官网](https://roy-tong.github.io/ovo/) · [决策重放](https://roy-tong.github.io/Askovo/examples/decision-replay.html) · [快速开始](docs/quickstart.md) · [当前能力](docs/feature-status.md)
+[OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [决策重放](https://roy-tong.github.io/Askovo/examples/decision-replay.html) · [快速开始](docs/quickstart.md) · [当前能力](docs/feature-status.md)
 
-**关注研发进展：**[X @elliwoodtong](https://x.com/elliwoodtong) · [加入 OVO Discord](https://discord.gg/UqrM8MCXb)
+**关注研发进展：**[X @elliwoodtong](https://x.com/elliwoodtong) · [加入 OVO Lab Discord](https://discord.gg/UqrM8MCXb)
 
 [![CI](https://github.com/roy-tong/Askovo/actions/workflows/tests.yml/badge.svg)](https://github.com/roy-tong/Askovo/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/askovo)](https://pypi.org/project/askovo/)
