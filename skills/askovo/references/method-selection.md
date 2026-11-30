@@ -1,6 +1,6 @@
 # Method selection protocol
 
-The host agent supplies semantic reasoning. Askovo supplies the professional method choice, execution capability and delivery-quality control. This reference defines the default method for each recurring product question, so a user who is not a researcher still gets a defensible research path.
+The host agent supplies semantic reasoning. Askovo supplies the professional method choice, execution capability and delivery-quality control. This reference defines the default method for each recurring product question, so a user who is not a researcher still gets a defensible research path — and gets the method their question needs, not a full business plan it does not.
 
 ## When to use this table
 
@@ -20,16 +20,31 @@ The host agent supplies semantic reasoning. Askovo supplies the professional met
 | Will users pay for this? | Price test and real-transaction validation | Gap between stated willingness and paid behavior | Price-sensitivity records, real payment if available | Payment proof is separate from intent |
 | Should we keep investing in this direction? | Decision review over existing evidence | What changed since the last decision? | Counterevidence and new observations | Reopen the decision, do not silently rewrite it |
 
+## Narrow questions the seven-node chain over-serves
+
+These are the questions users actually ask. Each one is a service, not a fragment of a business plan; answer it with the method named here and say that the seven-node chain was not run.
+
+| User question | Default method | Deliverable that answers it | Do not |
+| --- | --- | --- | --- |
+| Why did activation/retention drop recently? | Funnel and cohort behavior analysis over product events | Diagnosis: which step, which segment, which substitute behavior changed | Do not rebuild the market study to explain an in-product drop |
+| What did competitors just add? | Competitor and category change scan over public material | Change list with dates, sources and what it implies for our positioning | Do not turn a feature scan into a demand verdict |
+| What are the three experience problems users most want fixed? | Complaint coding over support/community/comment corpora | Ranked problems with frequency, consequence and quotes | Do not rank by mention count alone |
+| Is this pricing plan worth continuing to test? | Price test reading with explicit denominators | Continue/stop recommendation with the observed conversion and its limits | Do not read intent as payment |
+| Which of these two audiences should we serve first? | Opportunity comparison across segments | Comparison on value, frequency, substitute cost and reach | Do not compare with non-comparable evidence |
+| What should our coding agent build next from this research? | Validation-action projection | `askovo decide backlog` actions with acceptance and stop conditions | Do not claim the agent executed them |
+
 ## Rules
 
-1. **Select one default, name the alternative.** Record the chosen method and the runner-up, so a reviewer can see what was not done.
+1. **Select one default, name the alternative.** Record the chosen method, the runner-up and the reason (including "no narrower method fit"), so a reviewer can see what was not done. Store the choice with the study, not only in the chat reply.
 2. **Evidence type decides the claim.** Stated demand is E1; behavior is E2; acceptance is E3; payment is E4+/E5. A method never upgrades evidence by itself.
-3. **Execution is part of the method.** A market study without real user material is a desk review; label it as such.
+3. **Execution is part of the method.** A market study without real user material is a desk review; label it as such. A churn analysis without product events is a hypothesis generation pass, not a diagnosis.
 4. **Stop conditions are professional.** Each method carries a cost/time window; stop when the window closes or counterevidence is conclusive, and report what remains unknown.
-5. **The host agent may override** the default with a stated reason; the override and reason are recorded in the loop log.
+5. **One fallback before reporting failure.** When the first-choice route cannot run (no events, no accessible corpus, no eligible participant), name the alternative method that can run and what it loses; only if none fits, report the gap with the condition that would unblock it.
+6. **The seven-node chain is a method, not the frame.** It is the default only for "what should we build, and is it worth building". Any other row above may stop at its own deliverable; extending into the chain later reuses the same evidence instead of restating it.
+7. **The host agent may override** the default with a stated reason; the override and reason are recorded in the loop log.
 
 ## Relationship to existing assets
 
 - `assets/method-catalog.json` remains the full catalog; this table is the professional default layer over it.
-- `references/product-reasoning.md` owns the seven-node spine; this table only chooses how to gather evidence for it.
+- `references/product-reasoning.md` owns the seven-node spine; this table chooses whether that spine, or a narrower method, answers the question.
 - `references/collection-strategy.md` owns source and authorization rules; method choice never bypasses them.

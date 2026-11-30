@@ -525,6 +525,56 @@ def _sample_mechanism(
     }
 
 
+#: 业务问题形态 → 默认方法。用户说的是业务问题，不是方法名：问「为什么激活率下降」
+#: 时拿到访谈默认值，等于用错方法却照样出报告。形态先于关键词判断，只决定
+#: `applicable_methods` 的默认首选项；显式传方法、`action=experiment` 与商业意图仍然优先。
+QUESTION_SHAPES: tuple[tuple[str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("churn-and-funnel",
+     "行为、流失与漏斗",
+     ("激活率", "激活", "流失", "留存", "转化率", "漏斗", "复购率", "回访",
+      "activation", "churn", "retention", "funnel", "drop-off", "dropoff", "cohort"),
+     ("analytics-cohort", "telemetry-monitoring")),
+    ("competitor-change",
+     "竞品与品类变化",
+     ("竞品", "竞争对手", "对手", "对标", "同类产品", "竞争格局",
+      "competitor", "competitive", "rival", "alternative product"),
+     ("desk-secondary-research", "expert-review")),
+    ("voice-of-customer",
+     "用户抱怨与体验问题",
+     ("体验问题", "不满", "吐槽", "投诉", "差评", "工单", "客服记录", "用户反馈",
+      "complaint", "ticket", "support record", "negative review"),
+     ("rma-review", "desk-secondary-research")),
+    ("feature-priority",
+     "功能优先级",
+     ("先做哪个", "做哪个功能", "优先级", "排序", "取舍", "选哪个方向",
+      "which feature", "priorit", "rank the features"),
+     ("maxdiff", "kano")),
+    ("willingness-to-pay",
+     "付费意愿",
+     ("付费", "价格", "定价", "成交", "报价", "续费", "涨价",
+      "purchase", "pricing", "payment", "paid", "willingness to pay"),
+     ("price-promo-test", "pricing-gg")),
+    ("market-opportunity",
+     "市场机会与替代方案",
+     ("有没有机会", "市场机会", "值得做", "值不值得", "进入这个市场", "市场空白",
+      "market opportunity", "worth entering", "is there demand"),
+     ("desk-secondary-research", "contextual-inquiry")),
+)
+
+
+def question_shape(question: str) -> tuple[str, str, list[str]]:
+    """按业务问题形态给出默认方法；返回 (形态 id, 中文标签, 方法 id 列表)。
+
+    形态判断只看问句本身，不看方法名：完全没有形态线索时返回空形态，
+    由调用方退回目的抽样默认值。
+    """
+    low = str(question or "").casefold()
+    for shape_id, label, keywords, method_ids in QUESTION_SHAPES:
+        if any(keyword.casefold() in low for keyword in keywords):
+            return shape_id, label, list(method_ids)
+    return "", "", []
+
+
 def research_method_selection(
     question: str,
     selected_methods: list[dict[str, Any]] | None = None,
@@ -532,25 +582,58 @@ def research_method_selection(
     action: str = "",
     intent: str = "",
     sources: list[dict[str, Any]] | None = None,
+    stage_defaults: bool = False,
 ) -> dict[str, Any]:
     """Project question → sample formation → applicable methods → claim boundaries.
 
     This is deterministic methodological guidance, not a validation verdict. In
     particular, public comments never become payment proof and offer experiments
     always carry an explicit selection-bias register.
+
+    `stage_defaults=True` marks the caller's method list as a lifecycle-stage
+    default (e.g. from a domain pack), not the user's explicit choice: a
+    recognised question shape then wins, and the stage methods it displaces are
+    reported as deferred rather than silently dropped.
     """
     methods_value = selected_methods or []
+    deferred_ids: list[str] = []
+    method_choice_basis = "explicit" if methods_value else ""
+    shape_id = ""
+    shape_label = ""
+    if methods_value and stage_defaults:
+        shape_id, shape_label, shape_ids = question_shape(question)
+        if shape_ids:
+            catalog = methods()
+            stage_ids = [str(item.get("id") or "") for item in methods_value]
+            replaced = [_method_view(catalog[item]) for item in shape_ids if item in catalog]
+            if replaced:
+                deferred_ids = [item for item in stage_ids if item not in shape_ids]
+                methods_value = replaced
+                method_choice_basis = "question_shape_over_stage_default"
+        else:
+            method_choice_basis = "stage_default"
+    elif methods_value:
+        method_choice_basis = "explicit"
     if not methods_value:
         low = question.casefold()
         commercial = intent == "commercial" or any(
             token in low for token in ("付费", "价格", "定价", "成交", "报价", "purchase", "pricing", "payment", "paid")
         )
-        if action == "experiment" or commercial:
+        shape_id, shape_label, fallback_ids = question_shape(question)
+        if action == "experiment":
             fallback_ids = ["price-promo-test", "beta-soak"]
+            method_choice_basis = "action"
+        elif commercial and shape_id not in ("willingness-to-pay", "churn-and-funnel", "feature-priority"):
+            fallback_ids = ["price-promo-test", "beta-soak"]
+            method_choice_basis = "commercial_intent"
+        elif fallback_ids:
+            method_choice_basis = "question_shape"
         elif "访谈" in low:
             fallback_ids = ["discovery-interview"]
+            method_choice_basis = "keyword"
         else:
             fallback_ids = ["contextual-inquiry"]
+            method_choice_basis = "default"
         catalog = methods()
         methods_value = [_method_view(catalog[item]) for item in fallback_ids if item in catalog]
     profiles: list[dict[str, Any]] = []
@@ -591,11 +674,20 @@ def research_method_selection(
         boundaries.append("报价实验必须记录招募、曝光、回应、接受、支付、交付与退出各环节的选择偏差。")
     return {
         "research_question": question,
+        "question_shape": shape_id,
+        "question_shape_label": shape_label,
+        "method_choice_basis": method_choice_basis,
+        "deferred_method_ids": deferred_ids,
         "sample_formation_mechanisms": profiles,
         "applicable_methods": applicable,
         "conclusion_boundaries": list(dict.fromkeys(boundaries)),
         "selection_bias_fields": list(SELECTION_BIAS_FIELDS),
         "boundary": "方法选择只界定可回答的问题与结论边界，不自动升级任何节点或需求判断为 validated。",
+        "scope_note": (
+            "默认方法是这一问句的服务入口，不是完整业务方案的承诺："
+            "七节点链只在「做什么、值不值得做」时才是默认路径，"
+            "问题更窄时按所选方法的交付物收口，并说明未跑的链。"
+        ),
     }
 
 
@@ -1125,7 +1217,8 @@ def route_request(
         "safety_gate": "review" if requires_ack else "clear",
         "risk_notes": pack.get("risk_notes", []),
         "recommended_methods": selected,
-        "method_selection": research_method_selection(text, selected, intent=intent_name),
+        "method_selection": research_method_selection(text, selected, intent=intent_name,
+                                                      stage_defaults=True),
         "alternatives": list(alternatives.values()),
         "decisions": stage_data.get("decisions", []),
         "deliverables": stage_data.get("deliverables", []),
