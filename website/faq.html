@@ -31,7 +31,7 @@
       { "@type": "Question", "name": "怎么在 30 秒内验证它是不是真的？", "acceptedAnswer": { "@type": "Answer", "text": "pipx install askovo，然后跑 askovo demo：离线合成样例，本地运行、不上传数据，验证推理链与审计逻辑自洽（预期 status: pass、supported: 1、overclaims: 0）。注意：合成样例只证明结构自洽，不证明真实需求或市场。" } },
       { "@type": "Question", "name": "最终交付什么？能出 MRD/PRD/BRD 吗？", "acceptedAnswer": { "@type": "Answer", "text": "主交付物是业务方案（Business Plan）：每个判断带数据基础（来源、语料量、时间窗）与来自语料的用户原声。MRD、PRD、BRD 与决策包是同一份机器真值（product-reasoning.json）的投影，不是四套平行事实源。" } },
       { "@type": "Question", "name": "能保证结论是正确的吗？", "acceptedAnswer": { "@type": "Answer", "text": "不能。Askovo 自动校验的是结构与证据引用、以及结论有没有超出证据；语义复核仍由人负责。它的价值在于让每一步推理可检查，而不是替人判断对错。" } },
-      { "@type": "Question", "name": "和 Growovo、Verovo 是什么关系？", "acceptedAnswer": { "@type": "Answer", "text": "ovo 家族三层：Askovo 是研究层（从用户推理到产品与商业）；Growovo 是执行层，消费 Askovo 的研究判断做定位与增长，一手增长反馈以同一套 E0–E5 分级回流；Verovo 是核验层，核验 AI 服务的费用与交付。三者可独立使用。" } }
+      { "@type": "Question", "name": "和 Growovo、Verovo、Folovo 是什么关系？", "acceptedAnswer": { "@type": "Answer", "text": "OVO Lab 产品线：Askovo 是研究层（从用户推理到产品与商业）；Growovo 是执行层，消费 Askovo 的研究判断做定位与增长，一手增长反馈以同一套 E0–E5 分级回流；Verovo 是核验层，核验 AI 服务的费用与交付；Folovo 是内容层，把信号变成证据支撑的选题、大纲与成稿（early preview）。四者可独立使用。" } }
     ]
   }
   </script>
@@ -100,15 +100,15 @@ askovo demo</code></pre>
     </section>
 
     <section>
-      <h2>和 Growovo、Verovo 是什么关系？</h2>
-      <p>ovo 家族三层：<strong>Askovo 研究层</strong>（从用户推理到产品与商业）→ <a href="https://roy-tong.github.io/Growovo/">Growovo 执行层</a>（消费研究判断做定位与增长，一手增长反馈以同一套 E0–E5 分级回流）→ <a href="https://roy-tong.github.io/Verovo/">Verovo 核验层</a>（核验 AI 服务的费用与交付）。三者可独立使用。</p>
+      <h2>和 Growovo、Verovo、Folovo 是什么关系？</h2>
+      <p>OVO Lab 产品线：<strong>Askovo 研究层</strong>（从用户推理到产品与商业）→ <a href="https://roy-tong.github.io/Growovo/">Growovo 执行层</a>（消费研究判断做定位与增长，一手增长反馈以同一套 E0–E5 分级回流）→ <a href="https://roy-tong.github.io/Verovo/">Verovo 核验层</a>（核验 AI 服务的费用与交付）→ <a href="https://roy-tong.github.io/ovo/folovo/">Folovo 内容层</a>（证据支撑的选题、大纲与成稿，early preview）。四者可独立使用。</p>
     </section>
   </main>
 
   <footer class="footer wrap">
     <p>开源引擎永久免费（MIT）。</p>
     <p class="row"><span>© 2026 Askovo</span><span>·</span><a href="./">首页</a><span>·</span><a href="./glossary.html">术语表</a><span>·</span><a href="./guides/need-validation.html">需求验证指南</a><span>·</span><a href="./claims.html">Claims</a><span>·</span><span>复核日期 2026-11-15</span></p>
-    <p class="row"><span>ovo 家族：研究 <strong>Askovo</strong> → 执行 <a href="https://roy-tong.github.io/Growovo/">Growovo</a> → 核验 <a href="https://roy-tong.github.io/Verovo/">Verovo</a></span></p>
+    <p class="row"><span>OVO Lab：研究 <strong>Askovo</strong> → 执行 <a href="https://roy-tong.github.io/Growovo/">Growovo</a> → 核验 <a href="https://roy-tong.github.io/Verovo/">Verovo</a> → 内容 <a href="https://roy-tong.github.io/ovo/folovo/">Folovo</a></span></p>
   </footer>
 </body>
 </html>
