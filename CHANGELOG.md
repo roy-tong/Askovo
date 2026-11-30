@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.27.0 — 2026-11-30
+
+### Changed
+
+- **Method before chain (A-01).** `skills/askovo/SKILL.md` now opens as a research and validation service: it names the professional method a question needs before reaching for the seven-node spine, and carries a routing table (market opportunity / activation-retention drop / requested feature / which feature first / willingness to pay / keep investing / full business plan). `references/method-selection.md` lists the narrow questions the chain over-serves and their own methods. The spine is the full-case method, not a mandatory path.
+- **Question shape picks the method (A-02).** `route` classifies the question (churn-and-funnel, competitor-change, voice-of-customer, feature-priority, willingness-to-pay, market-opportunity) and selects the matching methods instead of returning the stage default verbatim. Displaced stage defaults are reported in `deferred_method_ids` with `method_choice_basis = question_shape_over_stage_default`; explicit `--methods` still wins. The payload carries `question_shape`, `question_shape_label` and a `scope_note` stating the chain is not the default path. New catalog method `desk-secondary-research` (案头研究 / 二手资料研究) for questions answered by existing documents rather than new participants.
+- **Counterevidence never raises strength (A-03).** `E4-` stays outside every node's observed-level set, so a paid record plus a counterexample still renders `◐`, never `●`. Locked by test rather than changed: the behaviour already held, and the guard keeps it from regressing when the evidence order table is edited.
+
+### Verification
+
+- New `tests/test_a2_method_choice_by_intent.py` (seven review questions → expected method, catalog existence, stage-default deferral, explicit override, route payload) and `tests/test_a3_evidence_direction_and_strength.py` (no `E4-` in any node's observed levels, E5 + E4- stays `◐`, no engine code reads the max-level import summary back).
+
 ## 2.26.1 — 2026-11-29
 
 ### Changed

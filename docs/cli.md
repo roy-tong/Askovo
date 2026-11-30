@@ -86,6 +86,8 @@ askovo route "座舱语音接管" --domain automotive --stage validation
 
 输出：`product_reasoning`（七节点、当前阶段焦点、主链产物），以及 domain、stage、intent、risk_flags、safety_gate、recommended_methods、alternatives、decisions、deliverables、platform_preview、next_commands；另含 `industry_context` 与 `role_recommendation`。行业识别受已路由基础域约束，冲突与候选会显式保留。主链先展示，岗位、方法与平台是支撑层。
 
+`method_selection` 说明方法是怎么选出来的，宿主 Agent 可以直接据此复核：常见业务问句先按形态归类（`churn-and-funnel`、`competitor-change`、`voice-of-customer`、`feature-priority`、`willingness-to-pay`、`market-opportunity`），再取该形态的方法，`method_choice_basis` 记录依据（`explicit` / `question_shape` / `question_shape_over_stage_default` / `stage_default` / `default`）。阶段默认方法只是默认值：被问句形态替换时进 `deferred_method_ids`，不静默丢弃；显式 `--methods` 仍然优先。`scope_note` 明说七节点链只在「做什么、值不值得做」时才是默认路径——「为什么激活率下降」「竞品最近加了什么功能」这类问题应由自己的方法与交付物回答（见 `skills/askovo/references/method-selection.md`）。
+
 ## mode
 
 ```bash

@@ -8,7 +8,7 @@
 - **Demand Validation**: input a demand assumption or concept; deliver participant screening, local experiment contracts, concept/prototype observations and an explicit validation result. Public recruitment and deployment need separately authorized services.
 - **Product Intelligence**: input a live product; deliver durable research watches, incremental evidence and changing user/competitor/demand context. An external host must schedule watch ticks.
 
-Askovo works independently. The host agent chooses the research path; Askovo supplies collection, analysis, experiments, evidence provenance and deterministic research-quality constraints. Simulated users never become demand evidence, and convenience samples never support prevalence or market-size claims.
+Askovo works independently. The host agent chooses the research path; Askovo supplies collection, analysis, experiments, evidence provenance and deterministic research-quality constraints. Method comes before chain: a churn diagnosis, a competitor scan or a feature-priority comparison is answered by its own method and deliverable, and the seven-node spine (scene→user→pain→need→feature→product→business) is the full-case method rather than a mandatory path. Simulated users never become demand evidence, and convenience samples never support prevalence or market-size claims.
 
 ## Start here
 
@@ -22,10 +22,10 @@ Askovo works independently. The host agent chooses the research path; Askovo sup
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.26.1
+<!--OVO:askovo-stable-->pipx install askovo==2.27.0
 askovo demo<!--/OVO:askovo-stable-->
 # Preview
-<!--OVO:askovo-preview-->pipx install askovo==2.26.1
+<!--OVO:askovo-preview-->pipx install askovo==2.27.0
 askovo demo<!--/OVO:askovo-preview-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 

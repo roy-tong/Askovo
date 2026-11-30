@@ -1327,6 +1327,57 @@
       "source": "W3C WAI / WCAG 2.2"
     },
     {
+      "id": "desk-secondary-research",
+      "name": "案头研究 / 二手资料研究",
+      "applicable_domains": [
+        "software",
+        "hardware",
+        "consumer",
+        "automotive",
+        "mobile"
+      ],
+      "lifecycle": [
+        "discovery",
+        "concept",
+        "prelaunch",
+        "postlaunch",
+        "audit"
+      ],
+      "answers": [
+        "市场上已有什么、谁在解决、公开材料怎么描述",
+        "竞品与品类在何时增加了什么",
+        "哪些问题需要一手证据才能回答"
+      ],
+      "evidence_forms": [
+        "self_report",
+        "observation"
+      ],
+      "supports": [],
+      "does_not_support": [
+        "need",
+        "acceptance",
+        "commercial",
+        "actual_sales",
+        "population_prevalence",
+        "causality",
+        "usability"
+      ],
+      "common_misreads": [
+        "公开资料等于用户证据",
+        "竞品功能清单等于需求",
+        "二手结论代替第一手验证"
+      ],
+      "risk_flags": [
+        "public_material_licensing"
+      ],
+      "alternatives": [
+        "contextual-inquiry",
+        "expert-review",
+        "discovery-interview"
+      ],
+      "source": "案头研究（desk research）/ 二手资料分析通则"
+    },
+    {
       "id": "expert-review",
       "name": "专家评审 / 红队审阅",
       "applicable_domains": [
