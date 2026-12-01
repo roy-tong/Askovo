@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.28.0 — 2026-12-01
+
+### Added
+
+- **Method acceptance.** `method_acceptance.py` and its CLI/tests check that a host-selected research method matches the question shape, required inputs, lifecycle stage and claim boundary before research starts; wrong ids, missing inputs and over-broad claims are refused instead of running to the end.
+- **Decision operations reference.** External adapters, delta tracking, decision brief and issue structuring moved from `SKILL.md` to `references/decision-operations.md`; the main entry is now 402 lines.
+
+### Changed
+
+- Proof export, CLI and feature docs follow the method-acceptance contract.
+
 ## 2.27.0 — 2026-11-30
 
 ### Changed

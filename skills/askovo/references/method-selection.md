@@ -41,10 +41,10 @@ These are the questions users actually ask. Each one is a service, not a fragmen
 4. **Stop conditions are professional.** Each method carries a cost/time window; stop when the window closes or counterevidence is conclusive, and report what remains unknown.
 5. **One fallback before reporting failure.** When the first-choice route cannot run (no events, no accessible corpus, no eligible participant), name the alternative method that can run and what it loses; only if none fits, report the gap with the condition that would unblock it.
 6. **The seven-node chain is a method, not the frame.** It is the default only for "what should we build, and is it worth building". Any other row above may stop at its own deliverable; extending into the chain later reuses the same evidence instead of restating it.
-7. **The host agent may override** the default with a stated reason; the override and reason are recorded in the loop log.
+7. **The host agent may override** the default with a stated reason; the override and reason are recorded in the loop log. Submit the proposal to `askovo method-check --method <id> --reason "<why>" --have <input> --claim <type>` before running it: the command judges what can be judged mechanically (the id exists, the stage/domain fit, the reason is present, the evidence inputs and clearances the catalog requires are declared, the claims the catalog says the method cannot support) and leaves semantic fit `UNCHECKED` for P3 review. A structure check that passes is not a verdict that the method was the right choice.
 
 ## Relationship to existing assets
 
-- `assets/method-catalog.json` remains the full catalog; this table is the professional default layer over it.
+- `assets/method-catalog.json` remains the full catalog; this table is the professional default layer over it. `askovo method-check` reads the same catalog, so an override that names a method the catalog does not contain fails instead of silently degrading into a plausible-sounding report.
 - `references/product-reasoning.md` owns the seven-node spine; this table chooses whether that spine, or a narrower method, answers the question.
 - `references/collection-strategy.md` owns source and authorization rules; method choice never bypasses them.
