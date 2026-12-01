@@ -68,7 +68,7 @@ def request_json(url: str, *, timeout: int = 30, retries: int = 3, user_agent: O
         try:
             import shared_capabilities
             shared = shared_capabilities.content_module("acquisition")
-            if shared is not None:
+            if shared is not None and callable(getattr(shared, "fetch_json", None)):
                 acquired = shared.fetch_json(
                     url, access_basis="registered Askovo connector; Design and platform gates remain upstream",
                     source="askovo", opener=urllib.request.urlopen, timeout=timeout,
