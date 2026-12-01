@@ -163,6 +163,21 @@ class ProofExportTests(unittest.TestCase):
         )
         self.assertEqual(2, completed.returncode)
 
+    def test_exported_bundle_carries_the_shared_validation_verdict(self) -> None:
+        completed = run_cli(
+            "proof", "export", str(self.study), "--out", str(self.out),
+            "--by", "artifact-reviewer", "--classification", "synthetic",
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr + completed.stdout)
+        proof = json.loads((self.out / "proof.json").read_text(encoding="utf-8"))
+        shared = proof.get("shared_validation")
+        if shared is None:
+            self.skipTest("共同层验证器不可导入：本次导出如实未做共享校验")
+        self.assertTrue(shared["checked"])
+        self.assertEqual("ovo_acceptance.model.validate_bundle", shared["validator"])
+        self.assertTrue(shared["ok"], shared)
+        self.assertEqual(0, shared["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

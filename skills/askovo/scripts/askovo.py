@@ -50,6 +50,7 @@ def find_acceptance_home():
     return None
 
 import sure_engine  # noqa: E402
+import method_acceptance  # noqa: E402
 import research_run  # noqa: E402
 import research_loop  # noqa: E402
 import decision_review  # noqa: E402
@@ -6446,6 +6447,28 @@ def build_parser() -> argparse.ArgumentParser:
     methods_parser.add_argument("--json", action="store_true")
     methods_parser.set_defaults(func=sure_engine.cli_methods)
 
+    method_check_parser = subparsers.add_parser(
+        "method-check",
+        help="accept or reject a host-proposed method selection (structure, reason, inputs, claims)",
+    )
+    method_check_parser.add_argument("question", nargs="?", default="",
+                                     help="research question the methods are meant to answer")
+    method_check_parser.add_argument("--method", action="append", default=[], metavar="ID",
+                                     help="proposed method id from `askovo catalog`（可重复）")
+    method_check_parser.add_argument("--reason", default="",
+                                     help="why these methods instead of the question-shape default")
+    method_check_parser.add_argument("--have", action="append", default=[], metavar="ITEM",
+                                     help="inputs/clearances the caller claims to have（可重复）")
+    method_check_parser.add_argument("--claim", action="append", default=[],
+                                     choices=sure_engine.CLAIM_TYPES,
+                                     help="claim the selection is meant to support（可重复）")
+    method_check_parser.add_argument("--alternate", action="append", default=[], metavar="ID",
+                                     help="other method ids considered（可重复）")
+    method_check_parser.add_argument("--domain", choices=tuple(sure_engine.domain_packs().keys()))
+    method_check_parser.add_argument("--stage", choices=sure_engine.STAGES)
+    method_check_parser.add_argument("--json", action="store_true")
+    method_check_parser.set_defaults(func=method_acceptance.cli_method_check)
+
     catalog_parser = subparsers.add_parser("catalog", help="show the method catalog")
     catalog_parser.add_argument("--domain", choices=tuple(sure_engine.domain_packs().keys()))
     catalog_parser.add_argument("--stage", choices=sure_engine.STAGES)
@@ -7662,7 +7685,7 @@ DECIDE_ACTIONS = ("start", "status", "result", "brief", "backlog", "review", "de
 CLI_COMMANDS = {
     "init", "plan", "signals", "lexicon", "report", "demo", "route", "mode", "explore",
     "external-research", "do", "domains",
-    "methods", "catalog", "platforms", "capture", "collect", "research", "loop", "analyze", "answer", "instruments", "import", "queue",
+    "methods", "method-check", "catalog", "platforms", "capture", "collect", "research", "loop", "analyze", "answer", "instruments", "import", "queue",
     "codebook", "chain", "chain-node", "demand-judgment", "evidence", "study", "context", "observation", "semantic", "metric", "economics", "psm", "decision", "followup", "decide", "issues", "proof", "brief", "delta", "page", "deliver", "boundary", "cost", "roles", "doctor", "audit", "review", "check", "connectors", "experiment",
     "stage", "label", "build", "watch",
 }

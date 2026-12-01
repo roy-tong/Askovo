@@ -40,6 +40,7 @@ askovo --help
 | `lexicon <study>` | 未命名体验模式：词表产出与充分性检查 | 0/1/2 |
 | `init <study_dir>` | 从模板创建研究工作区（`do` 之外的支撑入口） | 0/2 |
 | `methods` | 按领域与阶段列方法 | 0/2 |
+| `method-check` | 校验宿主提交的方法选择：id 是否存在、阶段/领域、理由、所需输入与清关、主张边界（语义最合适性始终 UNCHECKED） | 0/1/2 |
 | `domains` | 列五个研究包 | 0 |
 | `catalog` | 列方法目录 | 0 |
 | `connectors` | 列开源连接器评审决策（含 blocked 及原因） | 0/2 |

@@ -1,5 +1,12 @@
 # Askovo: implementation status
 
+## Method selection is submitted by the host and judged here (A-01, working tree, 2026-12-01)
+
+- `askovo method-check` takes a host-proposed selection (`--method`, `--reason`, `--have`, `--claim`, `--alternate`, optional `--domain` / `--stage`) and judges what can be judged mechanically against `assets/method-catalog.json`: an id that does not exist fails instead of degrading into a plausible report; stage/domain outside the catalog declaration, missing evidence inputs (`INPUT_BY_EVIDENCE_FORM`) and missing risk clearances (`CLEARANCE_BY_RISK_FLAG`) come back UNCHECKED with the exact missing items; a claim the catalog says the method cannot support (`does_not_support`) fails, one it neither supports nor excludes stays UNCHECKED.
+- Rule 7 of `skills/askovo/references/method-selection.md` allows a host override with a stated reason. That rule is now executable: a selection outside the question-shape default without a reason is UNCHECKED, the default (or a subset of it) needs none, and the reason is echoed back in the output for the loop log.
+- **Semantic fit is never passed by structure.** `semantic_fit` is always `UNCHECKED` and the payload says P3 independent review is what would settle it. `--have` is caller self-report and is recorded as unverified, not checked.
+- **Verification:** `tests/test_method_acceptance.py` (16 cases) also asserts the two input/clearance tables cover every `evidence_forms` value and every `risk_flags` value in the catalog, so a newly added catalog flag cannot be silently unchecked. Schema `askovo.method-selection/1` is registered product-local.
+
 ## Agent Native service frame (2026-11-26)
 
 - **Opportunity Research**: turn an industry, technology or product idea into real user problems, substitutes, counterevidence and an evidence-backed opportunity.
