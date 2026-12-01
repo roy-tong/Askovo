@@ -33,6 +33,12 @@ class ReleaseWorkflowTests(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn('https://pypi.org/pypi/askovo/${VER}/json', text)
 
+    def test_ci_has_a_shared_ovo_lab_consumer_job(self):
+        text = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+        self.assertIn("shared-consumer:", text)
+        self.assertIn("roy-tong/ovo-lab", text)
+        self.assertIn("OVO_LAB_HOME", text)
+
     def test_rc_github_release_is_marked_as_prerelease(self):
         text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn('if [[ "$TAG" == *rc* ]]; then PRERELEASE="--prerelease"; fi', text)

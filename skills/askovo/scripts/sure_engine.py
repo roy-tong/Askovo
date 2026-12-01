@@ -2378,6 +2378,16 @@ def _ensure_imported_source_plan(study_dir: Path, family: str, record_count: int
             writer.writerow({key: row.get(key, "") for key in fields})
 
 
+def _parse_shared_document(path: Path) -> dict[str, Any]:
+    import shared_capabilities
+    module = shared_capabilities.content_module("documents")
+    if module is None:
+        raise ImportReviewError(
+            "binary document import requires ovo-lab with MarkItDown or Docling",
+            "INPUT_REQUIRED", "install ovo-lab and a document backend, or import text/CSV/JSONL")
+    return module.parse(Path(path))
+
+
 def import_material(
     study_dir: Path,
     file_path: Path,
@@ -2455,6 +2465,13 @@ def import_material(
         with file_path.open(encoding="utf-8-sig", newline="") as handle:
             for index, row in enumerate(csv.DictReader(handle), start=1):
                 records.append(_normalize_record(dict(row), index, defaults, level_cap=cap))
+    elif suffix in (".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"):
+        document = _parse_shared_document(file_path)
+        text = str(document.get("text") or "")
+        if not text.strip():
+            raise ImportReviewError("document parser returned no text", "INPUT_REQUIRED")
+        records.append(_normalize_record({"text": text, "record_id": file_path.stem}, 1,
+                                            defaults, level_cap=cap))
     else:
         text = file_path.read_text(encoding="utf-8", errors="ignore")
         records.append(_normalize_record({"text": text, "record_id": file_path.stem}, 1,

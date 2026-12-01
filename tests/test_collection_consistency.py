@@ -192,6 +192,16 @@ class CollectionConsistencyTests(unittest.TestCase):
         self.assertEqual({}, payload)
         sleep.assert_called_once_with(7)
 
+    def test_old_shared_layer_without_fetch_json_uses_existing_http_path(self):
+        response = mock.MagicMock()
+        response.read.return_value = b"{}"
+        response.__enter__ = mock.Mock(return_value=response)
+        response.__exit__ = mock.Mock(return_value=False)
+        with mock.patch("shared_capabilities.content_module", return_value=mock.Mock(spec=[])), \
+                mock.patch("urllib.request.urlopen", return_value=response):
+            payload = __import__("common").request_json("https://example.test", retries=1)
+        self.assertEqual({}, payload)
+
 
 class IndependentConnectorContractTests(unittest.TestCase):
     def test_http_collectors_fail_loud_and_write_manifest(self):

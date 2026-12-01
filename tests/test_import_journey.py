@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("askovo_import_journey", ROOT / "skills/askovo/scripts/sure_engine.py")
@@ -55,6 +56,17 @@ class ImportJourneyTests(unittest.TestCase):
         self.assertEqual("", first["created_at"])
         self.assertEqual("E1", first["evidence_level"])
         self.assertEqual("E1", first["level_declared"])
+
+    def test_binary_research_material_uses_shared_document_parser(self) -> None:
+        source = Path(self.tmp.name) / "report.docx"
+        source.write_bytes(b"PK\\x03\\x04")
+        with mock.patch.object(engine, "_parse_shared_document", return_value={
+            "text": "真实研究报告正文", "backend": "markitdown", "title": "报告",
+        }, create=True) as parse:
+            result = engine.import_material(self.study, source)
+        self.assertEqual(1, result["added"])
+        self.assertEqual("真实研究报告正文", self.rows()[0]["text"])
+        parse.assert_called_once_with(source)
 
     def test_same_text_with_different_id_is_not_counted_twice(self) -> None:
         engine.import_material(self.study, self.english)

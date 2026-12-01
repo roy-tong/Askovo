@@ -72,7 +72,10 @@ class MethodAcceptanceTests(unittest.TestCase):
             have=["participants_or_responses"])
         self.assertEqual("host_override", payload["reason_basis"])
         self.assertEqual("PASS", _check(payload["methods"][0], "inputs_present")["status"])
-        self.assertEqual("UNCHECKED", payload["status"])  # semantic_fit 永远未检查
+        self.assertEqual("PASS", payload["status"])
+        self.assertEqual("READY", payload["execution_readiness"])
+        self.assertEqual("HOST_JUDGED", payload["semantic_fit"])
+        self.assertEqual("NOT_REQUIRED", payload["independent_review"])
         self.assertIn("关键事件叙述", method_acceptance.render(payload))
 
     def test_missing_inputs_and_clearances_are_named(self):
@@ -111,16 +114,25 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual("UNCHECKED",
                          _check(payload["methods"][0], "claim_supported")["status"])
 
+    def test_high_impact_choice_requires_independent_review_without_blocking_structure(self):
+        payload = method_acceptance.assess(
+            "访谈一下用户对定价的看法", methods=["discovery-interview"],
+            reason="需要理解关键事件", have=["participants_or_responses"],
+            decision_impact="high")
+        self.assertEqual("PASS", payload["structural_validity"])
+        self.assertEqual("READY", payload["execution_readiness"])
+        self.assertEqual("PENDING", payload["independent_review"])
+
     def test_semantic_fit_is_never_passed_by_structure(self):
         payload = method_acceptance.assess(
             "为什么用户激活率下降", methods=["analytics-cohort", "telemetry-monitoring"],
             have=["event_pipeline", "transaction_records",
                   "production_access_grant", "data_protection_review"],
             claims=["commercial"])
-        self.assertEqual("UNCHECKED", payload["semantic_fit"])
-        self.assertEqual("UNCHECKED",
+        self.assertEqual("HOST_JUDGED", payload["semantic_fit"])
+        self.assertEqual("HOST_JUDGED",
                          _check(payload["methods"][0], "semantic_fit")["status"])
-        self.assertIn("P3", payload["not_checked"]["semantic_fit"])
+        self.assertIn("宿主", payload["not_checked"]["semantic_fit"])
 
     def test_stage_and_domain_mismatch_are_reported(self):
         # packaging-test 只声明 consumer 领域、concept/prototype 阶段
