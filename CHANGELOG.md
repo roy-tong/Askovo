@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.28.1 — 2026-12-01
+
+### Fixed
+
+- The bundled synthetic sample (`examples/sample-study/study.json`) carries the shipped method version again; `askovo demo` no longer prints a stale-version warning for a fresh install.
+
 ## 2.28.0 — 2026-12-01
 
 ### Added
