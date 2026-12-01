@@ -66,6 +66,14 @@ def request_json(url: str, *, timeout: int = 30, retries: int = 3, user_agent: O
     safe_url = url.split("?", 1)[0]
     for attempt in range(retries):
         try:
+            import shared_capabilities
+            shared = shared_capabilities.content_module("acquisition")
+            if shared is not None:
+                acquired = shared.fetch_json(
+                    url, access_basis="registered Askovo connector; Design and platform gates remain upstream",
+                    source="askovo", opener=urllib.request.urlopen, timeout=timeout,
+                    user_agent=user_agent or USER_AGENT)
+                return acquired["metadata"]["value"]
             req = urllib.request.Request(url, headers={"User-Agent": user_agent or USER_AGENT})
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 payload = response.read(16 * 1024 * 1024 + 1)

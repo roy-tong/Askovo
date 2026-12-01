@@ -6466,6 +6466,8 @@ def build_parser() -> argparse.ArgumentParser:
                                      help="other method ids considered（可重复）")
     method_check_parser.add_argument("--domain", choices=tuple(sure_engine.domain_packs().keys()))
     method_check_parser.add_argument("--stage", choices=sure_engine.STAGES)
+    method_check_parser.add_argument("--decision-impact", choices=("routine", "high"), default="routine",
+                                     help="high 影响决策需独立复核；不改变结构/执行状态")
     method_check_parser.add_argument("--json", action="store_true")
     method_check_parser.set_defaults(func=method_acceptance.cli_method_check)
 

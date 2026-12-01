@@ -18,8 +18,8 @@ FAIL / UNCHECKED，并说明缺什么。
 ----
 - 判的是**可执行性与声明边界**：方法在目录里存在吗、阶段/领域对不对、
   理由记了没有、所需输入和清关齐不齐、想要的主张是不是方法明说做不到的。
-- **不判语义**：这个方法是不是这个业务问题最合适的方法，需要 P3 独立复核；
-  这里永远是 `semantic_fit: UNCHECKED`，不用结构通过冒充方法选对了。
+- **不替宿主判语义**：宿主选择即记为 `HOST_JUDGED`；普通任务可直接执行，
+  高影响决定是否另需独立复核由 `independent_review` 单独表达。
 - `have` 是调用方的自述。工具只检查「你说有的，够不够」，不验证你真的有。
 """
 from __future__ import annotations
@@ -34,8 +34,8 @@ SCHEMA = "askovo.method-selection/1"
 STATUSES = ("PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED")
 SEVERITY = {"FAIL": 0, "INDETERMINATE": 1, "UNCHECKED": 2, "EXPIRED": 3, "PASS": 4}
 BOUNDARY = (
-    "本判层只看结构、理由、输入与声明边界；方法对该业务问题是否最合适属于语义判断，"
-    "始终 UNCHECKED，需 P3 独立复核"
+    "结构有效性、执行就绪、宿主语义判断与独立复核是四个维度；"
+    "高影响决策的独立复核要求不会被结构 PASS 替代"
 )
 REASON_RULE = (
     "references/method-selection.md 第 7 条：宿主可以覆盖默认方法，但必须给出理由并记录在案"
@@ -104,7 +104,7 @@ def _aggregate(checks: Sequence[Dict[str, Any]]) -> str:
 
 def _judge_method(method_id: str, catalog: Dict[str, Dict[str, Any]], *,
                   have: Sequence[str], claims: Sequence[str],
-                  domain: str, stage: str) -> Dict[str, Any]:
+                  domain: str, stage: str, decision_impact: str = "routine") -> Dict[str, Any]:
     """单个方法的结构判定；未知 id 直接 FAIL，不去猜它想说什么。"""
     method = catalog.get(method_id)
     if method is None:
@@ -168,13 +168,15 @@ def _judge_method(method_id: str, catalog: Dict[str, Dict[str, Any]], *,
                 % "、".join(undeclared), undeclared=undeclared))
         else:
             checks.append(_check("claim_supported", "PASS", "想要的主张在方法声明支持范围内"))
-    checks.append(_check("semantic_fit", "UNCHECKED",
-                         "方法是否最适合这个业务问题属于语义判断，工具不判",
-                         required_review="P3 独立复核"))
+    structural_checks = [check for check in checks if check["check"] != "semantic_fit"]
+    checks.append(_check("semantic_fit", "HOST_JUDGED",
+                         "宿主已对业务问题作出方法语义判断；工具没有替它背书",
+                         required_review=("P3 独立复核" if decision_impact == "high"
+                                          else "宿主专业判断")))
     return {
         "method_id": method_id,
         "name": method.get("name", ""),
-        "status": _aggregate(checks),
+        "status": _aggregate(structural_checks),
         "checks": checks,
         "required": required,
         "conclusion_boundary": list(method.get("does_not_support") or []),
@@ -184,9 +186,12 @@ def _judge_method(method_id: str, catalog: Dict[str, Dict[str, Any]], *,
 def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
            reason: str = "", have: Optional[Sequence[str]] = None,
            claims: Optional[Sequence[str]] = None, alternates: Optional[Sequence[str]] = None,
-           domain: str = "", stage: str = "") -> Dict[str, Any]:
+           domain: str = "", stage: str = "", decision_impact: str = "routine") -> Dict[str, Any]:
     """对宿主提交的方法选择给出一份可复核的接受/拒绝判定。"""
     catalog = sure_engine.methods()
+    decision_impact = str(decision_impact or "routine").strip().lower()
+    if decision_impact not in ("routine", "high"):
+        raise ValueError("decision_impact must be routine or high")
     proposed = _normalise(methods)
     have_list = _normalise(have)
     claim_list = _normalise(claims)
@@ -195,7 +200,8 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
     matches_shape = bool(shape_methods) and proposed == shape_methods
 
     rows = [_judge_method(item, catalog, have=have_list, claims=claim_list,
-                          domain=domain, stage=stage) for item in proposed]
+                          domain=domain, stage=stage, decision_impact=decision_impact)
+            for item in proposed]
     unknown = [row["method_id"] for row in rows
                if any(c["check"] == "method_known" and c["status"] == "FAIL"
                       for c in row["checks"])]
@@ -251,12 +257,17 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
         "unknown_methods": unknown,
         "unknown_alternates": unknown_alternates,
         "status": overall,
+        "structural_validity": overall,
+        "execution_readiness": "READY" if overall == "PASS" else (
+            "BLOCKED" if overall == "FAIL" else "NOT_READY"),
+        "semantic_fit": "HOST_JUDGED",
+        "independent_review": "PENDING" if decision_impact == "high" else "NOT_REQUIRED",
+        "decision_impact": decision_impact,
         "checks": checks + [check for row in rows for check in row["checks"]
                             if check["check"] == "method_known"],
-        "semantic_fit": "UNCHECKED",
         "boundary": BOUNDARY,
         "not_checked": {
-            "semantic_fit": "方法对该问题是否最合适：需 P3 独立复核",
+            "semantic_fit": "宿主已作专业语义判断；结构校验没有替宿主或独立复核背书",
             "have_claims": "调用方自述的输入与清关没有被逐项核验",
             "execution": "本判定不产生任何执行结果，也不升级任何需求判断为 validated",
         },
@@ -304,7 +315,8 @@ def cli_method_check(args: Any) -> int:
                          claims=getattr(args, "claim", None) or [],
                          alternates=getattr(args, "alternate", None) or [],
                          domain=getattr(args, "domain", "") or "",
-                         stage=getattr(args, "stage", "") or "")
+                         stage=getattr(args, "stage", "") or "",
+                         decision_impact=getattr(args, "decision_impact", "routine") or "routine")
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2

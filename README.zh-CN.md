@@ -81,10 +81,10 @@ AI 扩大个体职责的速度，快于它扩大专业能力的速度。产品�
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.28.1
+<!--OVO:askovo-stable-->pipx install askovo==2.29.0
 askovo demo<!--/OVO:askovo-stable-->
 # Preview（预发行验收）
-<!--OVO:askovo-preview-->pipx install askovo==2.28.1
+<!--OVO:askovo-preview-->pipx install askovo==2.29.0
 askovo demo<!--/OVO:askovo-preview-->
 askovo do "要不要为小团队重做 onboarding？" --domain software --dry-run
 ```

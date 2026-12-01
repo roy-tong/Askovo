@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.29.0 — 2026-12-01
+
+### Added
+
+- Binary research imports (PDF, Office) use the optional shared OVO document runtime instead of decoding binary bytes as text; standalone text/CSV/JSONL behavior remains unchanged.
+- Existing connector JSON requests can execute through the shared bounded acquisition primitive, preserving study identity, access basis and Design gates.
+
+### Changed
+
+- Method acceptance now separates structural validity, execution readiness, host semantic judgment and independent review. Routine ready methods can execute; `--decision-impact high` explicitly requires independent review without disguising it as a structural failure.
+
+### Verification
+
+- 1215 offline tests pass; real DOCX import through MarkItDown and shared-source CI are included. Business outcomes remain outside this release claim.
+
 ## 2.28.1 — 2026-12-01
 
 ### Fixed
