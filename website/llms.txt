@@ -1,6 +1,6 @@
 # Askovo website entry
 
-Askovo is now presented inside the unified OVO website, not as a separately styled homepage.
+Askovo is OVO Lab’s empirical research and demand validation direction, presented inside the unified OVO website rather than as a separately styled homepage. It validates consequential product decisions with primary user evidence, counterevidence and a reviewable decision basis — not generic report generation.
 
 - Unified product home: https://roy-tong.github.io/ovo/
 - English home: https://roy-tong.github.io/ovo/en.html

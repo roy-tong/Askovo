@@ -31,8 +31,19 @@ INPUT_FILES = (
 FLOW = ("scene", "user", "pain", "need", "feature", "product", "business")
 GLOBAL_BOUNDARY = (
     "本摘要与交付物不证明总体发生率、市场规模、真实付费、因果、发布就绪或商业成功；"
-    "decided 只记录选择，文本生成不会自动升级为 validated。"
+    "已决定只记录选择，写文字不会自动变成已验证。"
 )
+STATUS_WORDS = {
+    "written": "已生成",
+    "blocked": "未生成",
+    "no_artifact": "没有产物",
+    "stale": "已过期",
+    "audit_failed": "复核未通过",
+    "error": "出错",
+}
+AUDIT_WORDS = {"pass": "通过", "fail": "未通过", "not_run": "未运行", "error": "出错"}
+FRESH_WORDS = {"fresh": "最新", "stale": "已过期", "no_artifact": "无产物"}
+ACTION_WORDS = {"repair_audit": "修复复核问题", "next_test": "下一步验证", "repair": "修复"}
 
 
 def _iso(timestamp: float | None) -> str | None:
@@ -254,7 +265,7 @@ def _costs_and_boundaries(
             unknowns.append(f"{chain_id}：{gap}")
         for item in business.get("unit_economics_inputs") or []:
             if isinstance(item, dict) and item.get("value") is None:
-                unknowns.append(f"{chain_id} 成本/单位经济未知：{item.get('metric') or '未命名输入'}（null 不是 0）")
+                unknowns.append(f"{chain_id} 成本/单位经济未知：{item.get('metric') or '未命名输入'}（未知不按 0 处理）")
         for node_name in FLOW:
             nodes = chain.get("nodes") if isinstance(chain.get("nodes"), dict) else {}
             node = nodes.get(node_name) if isinstance(nodes.get(node_name), dict) else {}
@@ -274,32 +285,42 @@ def _costs_and_boundaries(
 
 
 def _text_summary(payload: dict[str, Any]) -> str:
+    status = STATUS_WORDS.get(str(payload.get("status")), str(payload.get("status") or "未知"))
+    audit = AUDIT_WORDS.get(str(payload.get("audit_status")), str(payload.get("audit_status") or "未运行"))
+    fresh = FRESH_WORDS.get(str((payload.get("freshness") or {}).get("status")), "未记录")
     lines = [
         "# Askovo 交付摘要",
         "",
-        f"- 状态：{payload['status']}",
-        f"- 产物：{payload['artifact'].get('path') or '无产物'}",
-        f"- 审计：{payload['audit_status']}；数据新鲜度：{payload['freshness']['status']}",
-        f"- Canonical artifact：{payload['canonical_artifact']}",
+        f"- 状态：{status}",
+        f"- 文件：{payload['artifact'].get('path') or '无产物'}",
+        f"- 复核：{audit}；数据：{fresh}",
         "",
-        "## 决定",
+        "## 结论",
         "",
     ]
     if payload["status"] == "no_artifact":
-        lines.append("- 无可用产物；不能声称已交付或已审核。")
+        lines.append("- 没有可用产物；不能声称已交付或已复核。")
     if payload["status"] == "stale":
-        lines.append("- 产物早于最新 canonical 输入，以下内容不能当作当前结论；先按复现命令重建。")
+        lines.append("- 产物早于最新输入，以下内容不能当作当前结论；先按复现命令重建。")
     if payload["audit_status"] != "pass":
-        lines.append(f"- 审计为 {payload['audit_status']}；即使存在 decided 记录，也不是已审核推荐或签收依据。")
+        lines.append(f"- 复核{AUDIT_WORDS.get(str(payload['audit_status']), '未运行')}；即使已有决定，也不是已复核推荐或签收依据。")
     decisions = payload.get("decision") or []
     if decisions:
         for item in decisions:
+            status_word = {
+                "needs-validation": "待验证",
+                "hypothesis": "仍是假设",
+                "validated": "已验证",
+                "decided": "已决定",
+                "rejected": "已否决",
+                "deprioritized": "暂缓",
+            }.get(str(item.get("status")), "未记录")
             lines.append(
-                f"- {item.get('chain_id')}：`{item.get('status')}`；{item.get('decision') or '未登记决定'}"
+                f"- {item.get('chain_id')}：{status_word}；{item.get('decision') or '未登记决定'}"
                 f"；决策人：{item.get('decision_maker') or '未记录'}"
             )
     else:
-        lines.append("- 尚无七节点链上的产品/商业决定；保持假设与 unknowns，不自动文本生成 validated。")
+        lines.append("- 还没有产品/商业决定；先保留假设和未确定项，不把文字写成已验证。")
     lines.extend(["", "## 依据", ""])
     basis = payload.get("basis") or []
     if basis:
@@ -312,48 +333,59 @@ def _text_summary(payload: dict[str, Any]) -> str:
             counter_ids = [str(value) for value in item.get("counter_evidence_ids") or []]
             counter_basis = [value for value in counter_ids if value not in unresolved]
             unresolved_line = (
-                f"；未评级引用 {', '.join(unresolved)}（不计入依据，审计判 unknown evidence）"
+                f"；未评级引用 {', '.join(unresolved)}（不计入依据，复核时不算数）"
                 if unresolved
                 else ""
             )
             lines.append(
-                f"- {item.get('chain_id')}：需求判断 `{item.get('demand_judgment_id') or '未关联'}`；"
-                f"证据 {', '.join(basis_ids) or '无'}；反证 {', '.join(counter_basis) or '未记录'}"
-                f"{unresolved_line}"
+                f"- {item.get('chain_id')}：需求判断 {item.get('demand_judgment_id') or '未关联'}；"
+                f"证据 {', '.join(basis_ids) or '无'}（{len(basis_ids)} 条）；"
+                f"反证 {', '.join(counter_basis) or '无'}（{len(counter_basis)} 条）{unresolved_line}"
             )
-            lines.append(f"  - 优先级依据：{item.get('prioritization_rationale') or '未记录'}；{item.get('source_independence')}")
+            independence = str(item.get("source_independence") or "")
+            if "多个来源族" in independence:
+                independence = "来源数量不代表独立观察；相关性还没证明"
+            lines.append(f"  - 优先级理由：{item.get('prioritization_rationale') or '未记录'}；{independence}")
     else:
-        lines.append("- 无可用七节点依据。")
+        lines.append("- 还没有可用的判断依据。")
     qualification = payload.get("evidence_qualification") or {}
     flagged = qualification.get("needs_requalification") or []
     if flagged:
         lines.append(
-            f"- 证据资格待重审：{', '.join(str(item) for item in flagged)}"
-            "（注意力指标/未验证来源不得作为商业 E5；原值保留，需人工重审）"
+            f"- 依据需要重新复核：{', '.join(str(item) for item in flagged)}"
+            "（注意力指标和未验证来源不能当商业付费证据；原值保留，需人工复核）"
         )
-    lines.extend(["", "## 行动", ""])
-    lines.extend(f"- [{item.get('type')}] {item.get('chain_id') or '研究层面'}：{item.get('action')}" for item in payload.get("actions") or [])
-    lines.extend(["", "## 成本与边界", ""])
+    lines.extend(["", "## 下一步", ""])
+    for item in payload.get("actions") or []:
+        kind = ACTION_WORDS.get(str(item.get("type")), "下一步")
+        action = str(item.get("action") or "")
+        if str(item.get("type")) == "repair_audit":
+            action = "先按复核报告修复结构与依据门槛。"
+        lines.append(f"- {kind}｜{item.get('chain_id') or '研究层面'}：{action}")
+    lines.extend(["", "## 成本与限制", ""])
     costs = payload.get("costs_and_boundaries", {}).get("costs") or []
     if costs:
         for item in costs:
+            drivers = item.get("cost_drivers") or []
+            driver_text = "、".join(str(value) for value in drivers) if isinstance(drivers, list) else str(drivers)
             lines.append(
-                f"- {item.get('chain_id')}：成本驱动 {json.dumps(item.get('cost_drivers') or [], ensure_ascii=False)}；"
-                f"资源承诺：{item.get('resource_commitment') or '未知'}；复审：{item.get('revisit_trigger') or '未知'}"
+                f"- {item.get('chain_id')}：成本来自 {driver_text or '未记录'}；"
+                f"已承诺资源：{item.get('resource_commitment') or '未知'}；什么时候重审：{item.get('revisit_trigger') or '未知'}"
             )
     else:
-        lines.append("- 成本与资源承诺未知；未知不按 0 处理。")
-    lines.extend(f"- 边界：{item}" for item in payload.get("costs_and_boundaries", {}).get("boundaries") or [])
-    lines.extend(["", "## Unknowns", ""])
+        lines.append("- 成本和资源承诺还没登记；未知不按 0 处理。")
+    lines.extend(f"- 限制：{item}" for item in payload.get("costs_and_boundaries", {}).get("boundaries") or [])
+    lines.extend(["", "## 还没确定的事", ""])
     unknowns = payload.get("unknowns") or []
-    lines.extend(f"- {item}" for item in unknowns) if unknowns else lines.append("- 未登记；这不等于没有未知。")
+    lines.extend(f"- {item}" for item in unknowns) if unknowns else lines.append("- 未登记；这不等于没有问题。")
+    freshness = payload.get("freshness") or {}
     lines.extend([
         "",
-        "## 复现与新鲜度",
+        "## 怎么复核",
         "",
-        f"- input_fingerprint：`{payload['input_fingerprint']}`",
-        f"- freshness：`{json.dumps(payload['freshness'], ensure_ascii=False)}`",
-        f"- reproduce_command：`{payload['reproduce_command']}`",
+        f"- 输入指纹：`{payload['input_fingerprint']}`",
+        f"- 数据时间：产物 {freshness.get('artifact_mtime') or '未记录'}；最近输入 {freshness.get('latest_input_mtime') or '未记录'}",
+        f"- 复现命令：`{payload['reproduce_command']}`",
         "",
     ])
     return "\n".join(lines)
@@ -447,13 +479,13 @@ def build_chat_summary(
     costs_and_boundaries = _costs_and_boundaries(study, reasoning, records)
     unknowns = list(costs_and_boundaries.pop("cost_unknowns"))
     if not (study_dir / "study.json").is_file():
-        unknowns.insert(0, "study.json 缺失或不可读，决定与范围未知")
+        unknowns.insert(0, "研究文件缺失或不可读，决定与范围未知")
     if reasoning is None:
-        unknowns.append("canonical product-reasoning.json 缺失或不可读，七节点判断未知")
+        unknowns.append("产品判断底稿缺失或不可读，七条判断未知")
     if not records:
         unknowns.append("没有可用证据记录；这不等于没有需求，也不能推出总体或付费结论")
     if audit_status == "not_run":
-        unknowns.append("full audit 未运行，结构门槛状态未知")
+        unknowns.append("完整复核未运行，结构门槛状态未知")
     failed_checks = [item for item in audit_info.get("checks") or [] if isinstance(item, dict) and item.get("status") == "fail"]
     artifact_title = None
     if artifact_exists and artifact_path:

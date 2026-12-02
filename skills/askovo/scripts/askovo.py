@@ -5691,7 +5691,7 @@ def _render_report(
                 )
     lines.append("")
 
-    lines.append("## 2. 产品与商业推理主链")
+    lines.append("## 2. 产品与商业判断")
     lines.append("")
     reasoning_path = root / "04-findings" / "product-reasoning.json"
     reasoning = None

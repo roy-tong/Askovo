@@ -662,7 +662,7 @@ class PlanSignalsReportTests(unittest.TestCase):
             self.assertEqual(1, payload["judgments"])
             text = (target / "06-report/research-status.md").read_text(encoding="utf-8")
             self.assertIn("调研报告", text)
-            self.assertIn("## 2. 产品与商业推理主链", text)
+            self.assertIn("## 2. 产品与商业判断", text)
             self.assertIn("## 4. 数据质量与关键信号", text)
             self.assertIn("## 5. 需求判断", text)
             self.assertIn("禁止推断", text)

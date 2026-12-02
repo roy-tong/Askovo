@@ -238,7 +238,7 @@ class PlanHeaderGapTests(unittest.TestCase):
         self.assertIn("- 负责人：未提供｜补充方式：补写决策负责人", text)
         self.assertIn("截止：未提供｜补充方式：补写截止时间", text)
         self.assertIn(
-            "| 场景 | 未提供｜补充方式：补写该环节的一句话结论 |", text
+            "| 场景 | 有线索 未提供｜补充方式：补写该环节的一句话结论 |", text
         )
         for token in ("待填写", "待确认", "[]", "{}", "None"):
             self.assertNotIn(token, text)
@@ -272,10 +272,11 @@ class NonReportDeliveryTests(unittest.TestCase):
 
         self.assertEqual("written", result["status"])
         text = (self.study_dir / "06-report/memo.md").read_text(encoding="utf-8")
-        self.assertIn("## 反证、缺口与下一步", text)
-        self.assertIn("- 也可能只是电价新闻带来的短期关注", text)
-        self.assertIn("- 尚未核对家庭的实际付费记录", text)
-        self.assertIn("**下一验证**：30 天内做 10 户试点并记录续费意愿", text)
+        self.assertIn("## 反面信号、缺口与下一步", text)
+        self.assertIn("也可能只是电价新闻带来的短期关注", text)
+        self.assertIn("| 链路 | 替代解释与反面信号 | 缺口 | 下一步 / 失败线 |", text)
+        self.assertIn("尚未核对家庭的实际付费记录", text)
+        self.assertIn("下一步：30 天内做 10 户试点并记录续费意愿", text)
         for token in ("建议（做/不做/调整哪个节点", "缺口（按推理节点和推导关系列"):
             self.assertNotIn(token, text)
 

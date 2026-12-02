@@ -277,7 +277,7 @@ def _data_basis(records: list[dict[str, Any]]) -> str:
         parts.append("来源 " + "、".join(families))
     if times:
         parts.append("时间窗 " + (times[0] if len(times) == 1 else f"{times[0]} 至 {times[-1]}"))
-    return "- **数据基础**：" + "；".join(parts) + "；绑定不等于需求已验证。"
+    return "- **数据基础**：" + "；".join(parts)
 
 
 def _voice_lines(records: list[dict[str, Any]], limit: int = 2) -> list[str]:
@@ -331,11 +331,6 @@ def _research_appendix(
     else:
         lines.append(f"> 对照基线：`{baseline_ref}`；新增不等于已验证，移出当前链也不等于需求消失。")
     lines.append("")
-    if audit_status != "pass":
-        lines.extend([
-            "> **审计未通过：本报告是研究草稿，不能作为已审核结论或签收依据。**",
-            "",
-        ])
 
     if comparison is not None:
         counts = comparison["counts"]
@@ -457,16 +452,15 @@ def _research_appendix(
     }
     unused_count = sum(1 for record_id in records if record_id not in used)
     lines.extend([
-        "## 4. 新需求发现边界",
+        "### 未进入需求链的记录",
         "",
-        f"- 当前有 {unused_count} 条已编码记录未进入需求链；它们只是待语义复核材料，**不自动算作新增需求**。",
-        "- 新需求需要经过语义候选、人工复核、证据登记和需求链新增或更新；重新渲染报告不会创造新需求。",
+        f"当前有 {unused_count} 条已编码记录未进入需求链；它们只是待语义复核材料，不自动算作新增需求。",
+        "",
+        "## 证据边界",
+        "",
+        f"- 未进入需求链的记录不自动算作新增需求；新需求仍需语义候选、人工复核、证据登记和链更新。",
         "- 记录数不是人数，来源命中不是需求成立，替代品购买也不是我方产品需求。",
-        "",
-        "## 附录：研究状态",
-        "",
-        f"- 结构审计：`{audit_status}`；它只检查结构与证据连接，不证明市场需求或商业成立。",
-        "- 本报告是七节点需求链的只读投影，不补写链上不存在的用户、买家、价格、验收或产品结论。",
+        f"- 结构审计：{audit_status}；本报告是需求链的只读投影，不补写链上不存在的用户、买家、价格、验收或产品结论。",
     ])
     return "\n".join(lines) + "\n"
 

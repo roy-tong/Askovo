@@ -475,7 +475,7 @@ class DeliverySummaryTests(StudyCase):
         self.assertEqual("pass", summary["audit_status"])
         self.assertTrue(summary["input_fingerprint"].startswith("sha256:"))
         self.assertIn("askovo deliver", summary["reproduce_command"])
-        for heading in ("## 决定", "## 依据", "## 行动", "## 成本与边界", "## Unknowns"):
+        for heading in ("## 结论", "## 依据", "## 下一步", "## 成本与限制", "## 还没确定的事"):
             self.assertIn(heading, summary["text"])
         self.assertRegex(summary["artifact"]["sha256"], r"^sha256:[0-9a-f]{64}$")
         self.assertTrue(Path(summary["artifact"]["path"]).is_file())
@@ -490,8 +490,8 @@ class DeliverySummaryTests(StudyCase):
         self.assertEqual(0, payload["exit_code"])
         self.assertGreaterEqual(len(response["content"]), 2)
         self.assertEqual(payload["result"]["chat_summary"]["text"], response["content"][1]["text"])
-        self.assertIn("## 决定", response["content"][1]["text"])
-        self.assertIn("input_fingerprint", response["content"][1]["text"])
+        self.assertIn("## 结论", response["content"][1]["text"])
+        self.assertIn("输入指纹", response["content"][1]["text"])
 
     def test_audit_failure_is_not_presented_as_audited_recommendation(self) -> None:
         data = self.read_reasoning()
@@ -504,7 +504,7 @@ class DeliverySummaryTests(StudyCase):
         self.assertEqual("fail", summary["audit_status"])
         self.assertTrue(summary["audit_failures"])
         self.assertFalse(summary["decision"][0]["audited_recommendation"])
-        self.assertIn("不是已审核推荐", summary["text"])
+        self.assertIn("不是已复核推荐", summary["text"])
 
     def test_missing_study_returns_readable_no_artifact_error(self) -> None:
         missing = self.tmp / "missing"
@@ -516,7 +516,7 @@ class DeliverySummaryTests(StudyCase):
         self.assertEqual("no_artifact", summary["status"])
         self.assertEqual("no_artifact", summary["freshness"]["status"])
         self.assertFalse(summary["artifact"]["exists"])
-        self.assertIn("无可用产物", summary["text"])
+        self.assertIn("没有可用产物", summary["text"])
         self.assertTrue(summary["unknowns"])
 
     def test_stale_artifact_is_explicit_and_has_regeneration_action(self) -> None:

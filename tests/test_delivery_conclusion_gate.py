@@ -103,13 +103,9 @@ class DeliveryConclusionGateTests(unittest.TestCase):
         text = plan_text(reasoning, [record("R01", "E2")], audit_status="pass")
 
         self.assertNotIn("**结论：", text)
-        self.assertIn("**当前判断：证据不足**", text)
-        self.assertIn("商业环节仍处于「假设」状态，未完成验证", text)
-        self.assertIn("缺少合格的商业证据", text)
-        self.assertIn("当前没有绑定证据", text)
-        self.assertIn("bind-evidence", text)
-        self.assertIn("缺口是什么", text)
-        self.assertIn("下一步补证动作", text)
+        self.assertIn("**判断：假设（待验证）**", text)
+        for token in ("现有证据能支持什么", "缺口是什么", "下一步补证动作", "结论强度"):
+            self.assertNotIn(token, text)
 
     def test_validated_business_without_commercial_evidence_still_gated(self) -> None:
         reasoning = {"chains": [chain(business_status="validated", business_evidence=["R01"],
@@ -117,9 +113,7 @@ class DeliveryConclusionGateTests(unittest.TestCase):
         text = plan_text(reasoning, [record("R01", "E2")], audit_status="pass")
 
         self.assertNotIn("**结论：", text)
-        self.assertIn("**当前判断：证据不足**", text)
-        self.assertIn("缺少合格的商业证据", text)
-        self.assertNotIn("商业环节仍处于", text)
+        self.assertIn("**判断：待验证（缺少商业证据）**", text)
 
     def test_validated_business_with_commercial_evidence_and_audit_pass_has_conclusion(self) -> None:
         reasoning = {"chains": [chain(business_status="validated",
@@ -143,9 +137,8 @@ class DeliveryConclusionGateTests(unittest.TestCase):
             with self.subTest(audit_status=status):
                 text = plan_text(reasoning, records, audit_status=status)
                 self.assertNotIn("**结论：", text)
-                self.assertIn("**当前判断：完整检查未通过，不作为正式结论**", text)
-                self.assertIn(f"状态为「{label}」", text)
-                self.assertIn("askovo check S1 --stage full", text)
+                self.assertIn("**判断：待验证（完整检查未通过）**", text)
+                self.assertIn(f"完整检查：{label}", text)
 
     def test_default_audit_status_is_not_run(self) -> None:
         reasoning = {"chains": [chain(business_status="validated",
@@ -155,8 +148,8 @@ class DeliveryConclusionGateTests(unittest.TestCase):
         text = "\n".join(sure_engine._plan_lines(STUDY, reasoning, evidence))
 
         self.assertNotIn("**结论：", text)
-        self.assertIn("**当前判断：完整检查未通过，不作为正式结论**", text)
-        self.assertIn("状态为「未运行」", text)
+        self.assertIn("**判断：待验证（完整检查未通过）**", text)
+        self.assertIn("完整检查：未运行", text)
 
     def test_gated_plan_body_keeps_engine_vocabulary_out(self) -> None:
         reasoning = {"chains": [chain(all_evidence=["R01"])]}
@@ -165,6 +158,23 @@ class DeliveryConclusionGateTests(unittest.TestCase):
 
         for token in ("E2", "E4+", "E4-", "hypothesis", "needs-validation", "context_key"):
             self.assertNotIn(token, body)
+
+    def test_plan_keeps_one_compact_boundary_block_at_the_end(self) -> None:
+        reasoning = {"chains": [
+            chain(f"PR{index}", all_evidence=[f"R{index:02d}"]) for index in range(1, 6)
+        ]}
+        records = [record(f"R{index:02d}", "E2") for index in range(1, 6)]
+        text = plan_text(reasoning, records, audit_status="pass")
+
+        self.assertEqual(1, text.count("## 证据边界"))
+        block = text[text.index("## 证据边界"):]
+        nonempty = [line for line in block.splitlines() if line.strip()]
+        self.assertLessEqual(len(nonempty), 5, block)
+        self.assertTrue(text.rstrip().endswith("证据等级与缺口见附录。"), block)
+        for token in ("现有证据能支持什么", "缺口是什么", "下一步补证动作", "结论强度"):
+            self.assertNotIn(token, text)
+        # Each chain gets one status line, not a four-bullet disclaimer.
+        self.assertLessEqual(text.count("**判断："), 5)
 
     def test_multi_chain_gates_each_chain_independently(self) -> None:
         qualified = chain("PR1", business_status="validated", business_evidence=["R04"],
@@ -180,9 +190,10 @@ class DeliveryConclusionGateTests(unittest.TestCase):
         self.assertIn("## 0. 多链结论与推进建议", text)
         self.assertIn("| 链路 | 状态 |", text)
         self.assertEqual(1, text.count("**结论："))
-        self.assertIn("**当前判断：证据不足**", text)
+        self.assertIn("**判断：假设（待验证）**", text)
         self.assertIn("### 结论 · PR1", text)
         self.assertIn("### 结论 · PR2", text)
+        self.assertEqual(1, text.count("## 证据边界"))
 
 
 if __name__ == "__main__":

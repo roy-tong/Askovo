@@ -1,6 +1,6 @@
 # Askovo
 
-> AI-native research service for product decisions. Use Askovo when a general agent needs real user/market evidence, counterevidence, demand-validation records or a durable product-decision review—not just a polished research answer.
+> AI-native empirical research and demand validation service for product decisions. Use Askovo when a general agent needs primary user/market evidence, counterevidence, demand-validation records or a durable product-decision review—not just a polished research answer or a generic report.
 
 ## Choose a service
 
@@ -22,10 +22,10 @@ Askovo works independently. The host agent chooses the research path; Askovo sup
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.29.0
+<!--OVO:askovo-stable-->pipx install askovo==2.30.0
 askovo demo<!--/OVO:askovo-stable-->
 # Preview
-<!--OVO:askovo-preview-->pipx install askovo==2.29.0
+<!--OVO:askovo-preview-->pipx install askovo==2.30.0
 askovo demo<!--/OVO:askovo-preview-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 
