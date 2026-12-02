@@ -20,15 +20,25 @@ FAIL / UNCHECKED，并说明缺什么。
   理由记了没有、所需输入和清关齐不齐、想要的主张是不是方法明说做不到的。
 - **不替宿主判语义**：宿主选择即记为 `HOST_JUDGED`；普通任务可直接执行，
   高影响决定是否另需独立复核由 `independent_review` 单独表达。
-- `have` 是调用方的自述。工具只检查「你说有的，够不够」，不验证你真的有。
+- `have` 是调用方的自述，只参与结构判定。执行就绪还需要按方法核验已有材料或
+  执行回执；所有核验只读，不重新采集、不提升证据等级，也不写入运行目录。
 """
 from __future__ import annotations
 
+import csv
 import json
+import sqlite3
 import sys
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from contextlib import closing
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from urllib.parse import quote
 
+import diary_study
+import landing_experiment
+import prototype_experiment
 import sure_engine
+import survey_experiment
 
 SCHEMA = "askovo.method-selection/1"
 STATUSES = ("PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED")
@@ -83,6 +93,290 @@ def _normalise(items: Optional[Iterable[Any]]) -> List[str]:
         if text and text not in out:
             out.append(text)
     return out
+
+
+RUNTIME_METHODS = {
+    "survey_run": {"survey-ua", "concept-test", "maxdiff", "conjoint", "kano",
+                   "pricing-vw", "pricing-gg"},
+    "landing_run": {"ab-test", "concept-test", "price-promo-test", "pricing-gg"},
+    "prototype_run": {"prototype-usability", "concept-test"},
+    "diary_run": {"diary-study"},
+    "collection_manifest": {"desk-secondary-research"},
+}
+
+
+def _reference_rows(items: Optional[Sequence[Any]], size: int, label: str) -> List[Tuple[str, ...]]:
+    rows: List[Tuple[str, ...]] = []
+    for item in items or []:
+        if isinstance(item, dict):
+            keys = ("method_id", "study_dir", "record_id")[:size] if size == 3 else ("method_id", "path")
+            values = [item.get(key) for key in keys]
+        else:
+            if isinstance(item, (str, bytes)):
+                raise ValueError("%s entries must contain %d fields" % (label, size))
+            try:
+                values = list(item)
+            except TypeError as exc:
+                raise ValueError("%s entries must contain %d fields" % (label, size)) from exc
+        if len(values) != size or any(not str(value or "").strip() for value in values):
+            raise ValueError("%s entries must contain %d non-empty fields" % (label, size))
+        rows.append(tuple(str(value).strip() for value in values))
+    return rows
+
+
+def _verification_result(method_id: str, kind: str, status: str, detail: str,
+                         *, observed_count: int = 0, **extra: Any) -> Dict[str, Any]:
+    result = {
+        "method_id": method_id,
+        "kind": kind,
+        "status": status,
+        "detail": detail,
+        "observed_count": observed_count,
+    }
+    result.update(extra)
+    return result
+
+
+def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
+    if not path.is_file():
+        return []
+    rows: List[Dict[str, Any]] = []
+    with path.open(encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError("invalid JSONL at line %d" % line_number) from exc
+            if not isinstance(row, dict):
+                raise ValueError("JSONL line %d is not an object" % line_number)
+            rows.append(row)
+    return rows
+
+
+def _raw_path(value: Any, base: Path) -> Path:
+    path = Path(str(value or "")).expanduser()
+    return path if path.is_absolute() else base / path
+
+
+def _read_collection(path: Path) -> Dict[str, Any]:
+    resolved = path.resolve()
+    if (len(resolved.parents) < 3 or resolved.parent.name != "manifests"
+            or resolved.parent.parent.name != "01-sources"):
+        raise ValueError("collection manifest must be STUDY/01-sources/manifests/RUN_ID.json")
+    document = json.loads(resolved.read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise ValueError("collection manifest must be an object")
+    run_id = str(document.get("collection_run_id") or "").strip()
+    if not run_id or str(document.get("run_id") or "").strip() != run_id:
+        raise ValueError("collection manifest run_id and collection_run_id must match")
+    if resolved.name != run_id + ".json":
+        raise ValueError("collection manifest filename must match its run identity")
+    study_dir = resolved.parents[2]
+    raw_path = _raw_path(document.get("raw_file"), study_dir)
+    if not raw_path.is_file() or raw_path.stat().st_size <= 0:
+        raise ValueError("collection manifest raw bytes are missing or empty")
+    raw_rows = _read_jsonl(raw_path)
+    qualifying = [row for row in raw_rows
+                  if str(row.get("collection_run_id") or "") == run_id
+                  and str(row.get("source_record_id") or "").strip()
+                  and sure_engine._raw_text(row)]
+    return {"document": document, "run_id": run_id, "raw_path": raw_path,
+            "raw_rows": raw_rows, "qualifying_rows": qualifying}
+
+
+def _collection_source_ids(record: Dict[str, Any], document: Dict[str, Any]) -> set:
+    platform = str(record.get("source_platform") or record.get("platform")
+                   or document.get("platform") or "")
+    ids = set()
+    for value in (record.get("source_record_id"), record.get("record_id")):
+        text = str(value or "").strip()
+        if not text:
+            continue
+        ids.add(text)
+        prefix = platform + ":" if platform else ""
+        if prefix and text.startswith(prefix):
+            ids.add(text[len(prefix):])
+    return ids
+
+
+def _verify_collection(method_id: str, path: Path,
+                       selected_record: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    kind = "collection_manifest"
+    if method_id not in RUNTIME_METHODS[kind]:
+        return _verification_result(
+            method_id, kind, "UNCHECKED",
+            "collection manifest is not bound to %s; public text collection supports desk-secondary-research" % method_id,
+            receipt=str(path))
+    try:
+        collection = _read_collection(path)
+        qualifying = collection["qualifying_rows"]
+        if selected_record is not None:
+            selected_text = sure_engine._raw_text(selected_record)
+            selected_run = str(selected_record.get("collection_run_id")
+                               or selected_record.get("run_id") or "")
+            if not selected_text or selected_run != collection["run_id"]:
+                return _verification_result(
+                    method_id, kind, "UNCHECKED",
+                    "selected record has empty content or does not match the collection run",
+                    receipt=str(path))
+            source_ids = _collection_source_ids(selected_record, collection["document"])
+            matches = [row for row in qualifying
+                       if str(row.get("source_record_id") or "") in source_ids]
+            if len(matches) != 1 or sure_engine._raw_text(matches[0]) != selected_text:
+                return _verification_result(
+                    method_id, kind, "UNCHECKED",
+                    "selected record does not join to one identical non-empty raw source record",
+                    receipt=str(path))
+            qualifying = matches
+        if not qualifying:
+            return _verification_result(method_id, kind, "UNCHECKED",
+                                        "collection has no run-bound raw records with source id and content",
+                                        receipt=str(path))
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        return _verification_result(method_id, kind, "UNCHECKED",
+                                    "collection manifest cannot be verified: %s" % str(exc)[:160],
+                                    receipt=str(path))
+    return _verification_result(method_id, kind, "PASS",
+                                "collection run identity and qualifying raw source content verified",
+                                observed_count=len(qualifying), receipt=str(path))
+
+
+def _import_raw_problem(record: Dict[str, Any], raw_path: Path) -> str:
+    selected_text = sure_engine._raw_text(record)
+    if not selected_text:
+        return "imported record text is empty"
+    if not raw_path.is_file() or raw_path.stat().st_size <= 0:
+        return "imported record raw bytes are missing or empty"
+    suffix = raw_path.suffix.lower()
+    if suffix == ".jsonl":
+        raw_records = _read_jsonl(raw_path)
+    elif suffix == ".csv":
+        with raw_path.open(encoding="utf-8-sig", newline="") as handle:
+            raw_records = list(csv.DictReader(handle))
+    else:
+        if suffix in (".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"):
+            return ""
+        raw_text = raw_path.read_text(encoding="utf-8", errors="ignore").strip()
+        if not raw_text:
+            return "imported raw source content is empty"
+        return "" if raw_text == selected_text else "imported raw source content differs from the selected record"
+    record_id = str(record.get("record_id") or "")
+    matches = [row for row in raw_records
+               if sure_engine._first_nonempty(
+                   row, ("record_id", "id", "记录编号", "记录ID", "编号")) == record_id]
+    if len(matches) != 1:
+        return "imported raw source record is missing or ambiguous"
+    if not sure_engine._raw_text(matches[0]):
+        return "imported raw source content is empty"
+    if sure_engine._raw_text(matches[0]) != selected_text:
+        return "imported raw source content differs from the selected record"
+    return ""
+
+
+def _verify_material(method_id: str, study_dir: str, record_id: str,
+                     method: Dict[str, Any]) -> Dict[str, Any]:
+    root = Path(study_dir).expanduser()
+    base = {"study_dir": str(root), "record_id": record_id}
+    try:
+        records = []
+        for name in ("evidence.jsonl", "normalized.jsonl"):
+            records.extend(_read_jsonl(root / "02-data" / name))
+        matches = [row for row in records if str(row.get("record_id") or "") == record_id]
+        if len(matches) != 1:
+            return _verification_result(method_id, "material", "UNCHECKED",
+                                        "material record is missing or ambiguous", **base)
+        record = matches[0]
+        if record.get("retracted"):
+            return _verification_result(method_id, "material", "UNCHECKED",
+                                        "material record is retracted", **base)
+        evidence_form = str(record.get("evidence_form") or "")
+        if evidence_form not in (method.get("evidence_forms") or []):
+            return _verification_result(method_id, "material", "UNCHECKED",
+                                        "material evidence form is not bound to the method", **base)
+        run_id = str(record.get("collection_run_id") or "")
+        if run_id:
+            manifest = root / "01-sources" / "manifests" / (run_id + ".json")
+            collected = _verify_collection(method_id, manifest, selected_record=record)
+            return _verification_result(
+                method_id, "collected_record", collected["status"], collected["detail"],
+                observed_count=1 if collected["status"] == "PASS" else 0, **base)
+        if str(record.get("method_id") or "") != method_id:
+            return _verification_result(method_id, "imported_record", "UNCHECKED",
+                                        "material record method_id does not match %s" % method_id, **base)
+        raw_path = _raw_path(record.get("source_ref"), root)
+        raw_problem = _import_raw_problem(record, raw_path)
+        if raw_problem:
+            return _verification_result(method_id, "imported_record", "UNCHECKED",
+                                        raw_problem, **base)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        return _verification_result(method_id, "material", "UNCHECKED",
+                                    "material cannot be verified: %s" % str(exc)[:160], **base)
+    return _verification_result(method_id, "imported_record", "PASS",
+                                "method-bound imported record and raw bytes verified",
+                                observed_count=1, **base)
+
+
+def _read_only_connection(path: Path) -> sqlite3.Connection:
+    uri = "file:%s?mode=ro" % quote(str(path.resolve()), safe="/")
+    connection = sqlite3.connect(uri, uri=True)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA query_only=ON")
+    return connection
+
+
+def _verify_runtime(method_id: str, path: Path) -> Dict[str, Any]:
+    runtimes = (
+        (survey_experiment, "survey_run", "responses", ""),
+        (landing_experiment, "landing_run", "events", "event_type='exposure'"),
+        (prototype_experiment, "prototype_run", "observations", ""),
+        (diary_study, "diary_run", "entries", "consent_state='accepted'"),
+    )
+    root = path.parent if path.is_file() and path.name in {
+        runtime.SPEC_NAME for runtime, _, _, _ in runtimes
+    } else path
+    present = [item for item in runtimes if (root / item[0].SPEC_NAME).is_file()]
+    if len(present) != 1:
+        return _verification_result(method_id, "execution", "UNCHECKED",
+                                    "execution receipt is not a recognized run directory",
+                                    receipt=str(path))
+    runtime, kind, table, condition = present[0]
+    if method_id not in RUNTIME_METHODS[kind]:
+        return _verification_result(method_id, kind, "UNCHECKED",
+                                    "%s is not bound to %s" % (kind, method_id), receipt=str(path))
+    try:
+        spec = json.loads((root / runtime.SPEC_NAME).read_text(encoding="utf-8"))
+        runtime._validate(spec)
+        with closing(_read_only_connection(root / runtime.DB_NAME)) as connection:
+            if kind != "survey_run":
+                row = connection.execute(
+                    "SELECT value FROM registration WHERE key='spec_sha256'").fetchone()
+                expected = (runtime._spec_hash(spec) if kind == "landing_run"
+                            else runtime._hash(spec))
+                if row is None or row["value"] != expected:
+                    raise ValueError("registered design fingerprint mismatch")
+            where = " WHERE " + condition if condition else ""
+            count = connection.execute("SELECT COUNT(*) AS n FROM %s%s" % (table, where)).fetchone()["n"]
+        if count <= 0:
+            return _verification_result(method_id, kind, "UNCHECKED",
+                                        "execution run is empty", receipt=str(path))
+    except (OSError, ValueError, TypeError, sqlite3.Error, json.JSONDecodeError) as exc:
+        return _verification_result(method_id, kind, "UNCHECKED",
+                                    "execution run cannot be verified: %s" % str(exc)[:160],
+                                    receipt=str(path))
+    return _verification_result(method_id, kind, "PASS",
+                                "registered run and non-empty observed execution verified",
+                                observed_count=count, receipt=str(path))
+
+
+def _verify_execution(method_id: str, receipt: str) -> Dict[str, Any]:
+    path = Path(receipt).expanduser()
+    if path.is_file() and path.name not in {
+            survey_experiment.SPEC_NAME, landing_experiment.SPEC_NAME,
+            prototype_experiment.SPEC_NAME, diary_study.SPEC_NAME}:
+        return _verify_collection(method_id, path)
+    return _verify_runtime(method_id, path)
 
 
 def required_inputs(method: Dict[str, Any]) -> Dict[str, List[str]]:
@@ -183,10 +477,16 @@ def _judge_method(method_id: str, catalog: Dict[str, Dict[str, Any]], *,
     }
 
 
+def _empty_verification(detail: str = "no method-bound non-empty material or execution receipt") -> Dict[str, Any]:
+    return {"status": "UNCHECKED", "detail": detail, "material_refs": [], "execution_receipts": []}
+
+
 def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
            reason: str = "", have: Optional[Sequence[str]] = None,
            claims: Optional[Sequence[str]] = None, alternates: Optional[Sequence[str]] = None,
-           domain: str = "", stage: str = "", decision_impact: str = "routine") -> Dict[str, Any]:
+           domain: str = "", stage: str = "", decision_impact: str = "routine",
+           material_refs: Optional[Sequence[Any]] = None,
+           execution_receipts: Optional[Sequence[Any]] = None) -> Dict[str, Any]:
     """对宿主提交的方法选择给出一份可复核的接受/拒绝判定。"""
     catalog = sure_engine.methods()
     decision_impact = str(decision_impact or "routine").strip().lower()
@@ -195,6 +495,8 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
     proposed = _normalise(methods)
     have_list = _normalise(have)
     claim_list = _normalise(claims)
+    material_list = _reference_rows(material_refs, 3, "material_refs")
+    execution_list = _reference_rows(execution_receipts, 2, "execution_receipts")
     shape_id, shape_label, shape_methods = sure_engine.question_shape(question or "")
     reason_text = str(reason or "").strip()
     matches_shape = bool(shape_methods) and proposed == shape_methods
@@ -202,6 +504,50 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
     rows = [_judge_method(item, catalog, have=have_list, claims=claim_list,
                           domain=domain, stage=stage, decision_impact=decision_impact)
             for item in proposed]
+    material_owners: Dict[Tuple[str, str], set] = {}
+    for method_id, study_dir, record_id in material_list:
+        key = (str(Path(study_dir).resolve()), record_id)
+        material_owners.setdefault(key, set()).add(method_id)
+    execution_owners: Dict[str, set] = {}
+    for method_id, receipt in execution_list:
+        execution_owners.setdefault(str(Path(receipt).resolve()), set()).add(method_id)
+
+    for row in rows:
+        method_id = row["method_id"]
+        if method_id not in catalog:
+            row["verification"] = _empty_verification("unknown methods cannot have verified execution")
+            continue
+        verification = _empty_verification()
+        for ref_method, study_dir, record_id in material_list:
+            if ref_method != method_id:
+                continue
+            key = (str(Path(study_dir).resolve()), record_id)
+            if len(material_owners[key]) > 1:
+                result = _verification_result(
+                    method_id, "material", "UNCHECKED",
+                    "each method requires distinct material; this record is shared across methods",
+                    study_dir=study_dir, record_id=record_id)
+            else:
+                result = _verify_material(method_id, study_dir, record_id, catalog[method_id])
+            verification["material_refs"].append(result)
+        for ref_method, receipt in execution_list:
+            if ref_method != method_id:
+                continue
+            key = str(Path(receipt).resolve())
+            if len(execution_owners[key]) > 1:
+                result = _verification_result(
+                    method_id, "execution", "UNCHECKED",
+                    "each method requires distinct execution evidence; this receipt is shared across methods",
+                    receipt=receipt)
+            else:
+                result = _verify_execution(method_id, receipt)
+            verification["execution_receipts"].append(result)
+        observed = verification["material_refs"] + verification["execution_receipts"]
+        if any(item["status"] == "PASS" for item in observed):
+            verification["status"] = "PASS"
+            verification["detail"] = "method-bound observed material or execution verified"
+        row["verification"] = verification
+
     unknown = [row["method_id"] for row in rows
                if any(c["check"] == "method_known" and c["status"] == "FAIL"
                       for c in row["checks"])]
@@ -241,6 +587,10 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
             overall = row["status"]
 
     basis = reason_check.get("basis") or ("unexplained_proposal" if proposed else "no_methods")
+    verified_methods = [row["method_id"] for row in rows if row["verification"]["status"] == "PASS"]
+    unverified_methods = [row["method_id"] for row in rows if row["verification"]["status"] != "PASS"]
+    execution_readiness = "READY" if overall == "PASS" and not unverified_methods else (
+        "BLOCKED" if overall == "FAIL" else "NOT_READY")
     payload: Dict[str, Any] = {
         "schema": SCHEMA,
         "research_question": question or "",
@@ -258,8 +608,15 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
         "unknown_alternates": unknown_alternates,
         "status": overall,
         "structural_validity": overall,
-        "execution_readiness": "READY" if overall == "PASS" else (
-            "BLOCKED" if overall == "FAIL" else "NOT_READY"),
+        "execution_readiness": execution_readiness,
+        "verification": {
+            "status": "PASS" if rows and not unverified_methods else "UNCHECKED",
+            "verified_methods": verified_methods,
+            "unverified_methods": unverified_methods,
+            "read_only": True,
+            "evidence_promoted": False,
+            "external_collection": False,
+        },
         "semantic_fit": "HOST_JUDGED",
         "independent_review": "PENDING" if decision_impact == "high" else "NOT_REQUIRED",
         "decision_impact": decision_impact,
@@ -268,8 +625,8 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
         "boundary": BOUNDARY,
         "not_checked": {
             "semantic_fit": "宿主已作专业语义判断；结构校验没有替宿主或独立复核背书",
-            "have_claims": "调用方自述的输入与清关没有被逐项核验",
-            "execution": "本判定不产生任何执行结果，也不升级任何需求判断为 validated",
+            "have_claims": "输入与清关是调用方声明；只参与结构判定，不等于观察到材料或执行",
+            "execution": "只读核验已有材料/回执；不重新采集、不写源目录，也不升级任何需求判断为 validated",
         },
     }
     return payload
@@ -277,7 +634,8 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
 
 def render(payload: Dict[str, Any]) -> str:
     lines = ["方法选择校验：%s" % (payload["research_question"] or "-"),
-             "  状态：%s" % payload["status"]]
+             "  结构状态：%s" % payload["status"],
+             "  执行就绪：%s" % payload["execution_readiness"]]
     if payload["proposed_methods"]:
         lines.append("  提交方法：%s" % "、".join(payload["proposed_methods"]))
     if payload["default_methods"]:
@@ -293,6 +651,13 @@ def render(payload: Dict[str, Any]) -> str:
             if check["status"] == "PASS" and check["check"] in ("method_known",):
                 continue
             lines.append("    %-20s %-10s %s" % (check["check"], check["status"], check["detail"]))
+        verification = row.get("verification") or _empty_verification()
+        lines.append("    %-20s %-10s %s" % (
+            "observed_execution", verification["status"], verification["detail"]))
+        for group in ("material_refs", "execution_receipts"):
+            for result in verification[group]:
+                lines.append("      %-18s %-10s %s" % (
+                    result["kind"], result["status"], result["detail"]))
         if row["conclusion_boundary"]:
             lines.append("    结论边界：不能支撑 %s" % "、".join(row["conclusion_boundary"]))
     if payload["unknown_methods"]:
@@ -316,7 +681,9 @@ def cli_method_check(args: Any) -> int:
                          alternates=getattr(args, "alternate", None) or [],
                          domain=getattr(args, "domain", "") or "",
                          stage=getattr(args, "stage", "") or "",
-                         decision_impact=getattr(args, "decision_impact", "routine") or "routine")
+                         decision_impact=getattr(args, "decision_impact", "routine") or "routine",
+                         material_refs=getattr(args, "material_ref", None) or [],
+                         execution_receipts=getattr(args, "execution_receipt", None) or [])
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2

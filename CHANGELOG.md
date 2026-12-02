@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.30.0 — 2026-12-03
+
+### Added
+
+- `askovo method-check` and MCP `askovo_method_check` accept paired material references or execution receipts. `READY` now requires structural PASS plus non-empty, method-bound observed material for every proposed method; caller `have` declarations remain necessary but insufficient.
+- Collection verification joins the exact manifest/run identity, source record and non-empty raw content instead of trusting a declared count.
+- Business-facing projections attach a shared language review and use one compact final evidence-boundary block.
+
+### Changed
+
+- Business-plan and needs projections use business language and plain status words; internal evidence codes stay in the method archive.
+- Product documents moved from `ai输出/` to `01-产品文档/`; `ai输出` remains a compatibility symlink.
+- Proof export records the actual loaded shared `ovo_acceptance` module identity when available.
+
+### Verification
+
+- 1237 offline tests, zero-network demo, CLI/MCP parity, malformed/cross-method evidence regressions, `twine check` and isolated wheel smoke pass.
+- Business outcomes, independent semantic review and real external collection remain outside this release claim.
+
 ## 2.29.1 — 2026-12-03
 
 ### Fixed

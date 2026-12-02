@@ -96,6 +96,32 @@ class AskvoMcpServerTests(unittest.TestCase):
 
 
 
+    def test_method_check_tool_exposes_read_only_execution_references(self) -> None:
+        responses = run_mcp(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            {
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {
+                    "name": "askovo_method_check",
+                    "arguments": {
+                        "question": "Has the survey actually run?", "method": ["survey-ua"],
+                        "reason": "local execution check", "have": ["participants_or_responses"],
+                    },
+                },
+            },
+        )
+        tools = responses[0]["result"]["tools"]
+        tool = next((row for row in tools if row["name"] == "askovo_method_check"), None)
+        self.assertIsNotNone(tool)
+        properties = tool["inputSchema"]["properties"]
+        self.assertIn("material_ref", properties)
+        self.assertIn("execution_receipt", properties)
+        self.assertIn("result", responses[1])
+        payload = tool_payload(responses[1])
+        self.assertEqual(0, payload["exit_code"])
+        self.assertEqual("PASS", payload["result"]["structural_validity"])
+        self.assertEqual("NOT_READY", payload["result"]["execution_readiness"])
+
     def test_single_entry_route_and_platform_plan_through_mcp(self) -> None:
         responses = run_mcp(
             {

@@ -8,9 +8,11 @@
 
 **发现真实需求，验证产品想法。**
 
-开源 AI 产品研究与需求验证服务。发现真实用户需求，检验产品假设，做出更好的产品决策。
+开源 AI 实证研究与需求验证服务。组织真实用户研究、检验需求假设，交回证据、反例和可复审的产品决定。
 
-Askovo 是面向创业者、产品团队和创造者的 AI 原生产品研究与需求验证服务。带来一个产品想法、一个假设或一个已上线产品；你的 Agent 用 Askovo 找到真实用户与市场证据、验证需求，并在证据变化时复审决定。
+*边界：实证研究与需求验证，不是通用研究报告生成。*
+
+Askovo 是面向创业者、产品团队和创造者的 AI 原生实证研究与需求验证服务。带来一个产品想法、一个假设或一个已上线产品；你的 Agent 用 Askovo 找到真实用户与市场证据、验证需求，并在证据变化时复审决定。
 
 [OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [决策重放](https://roy-tong.github.io/Askovo/examples/decision-replay.html) · [快速开始](docs/quickstart.md) · [当前能力](docs/feature-status.md)
 
@@ -81,10 +83,10 @@ AI 扩大个体职责的速度，快于它扩大专业能力的速度。产品�
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.29.0
+<!--OVO:askovo-stable-->pipx install askovo==2.30.0
 askovo demo<!--/OVO:askovo-stable-->
 # Preview（预发行验收）
-<!--OVO:askovo-preview-->pipx install askovo==2.29.0
+<!--OVO:askovo-preview-->pipx install askovo==2.30.0
 askovo demo<!--/OVO:askovo-preview-->
 askovo do "要不要为小团队重做 onboarding？" --domain software --dry-run
 ```
@@ -129,7 +131,7 @@ Askovo 建立在数十年的研究与产品决策实践之上，而不是一个�
 | 产品发现 | 把研究转化为产品决策 |
 | Deep Research | 自动化大量基础信息工作 |
 
-长期目标是**自主产品研究与需求验证服务**——更接近一个 AI 原生产品研究团队，而不是一个 AI 研究助手。
+长期目标是**自主实证研究与需求验证服务**——更接近一个 AI 原生实证研究团队，而不是一个 AI 研究助手。
 
 ## 路线图
 
@@ -141,11 +143,12 @@ Askovo 建立在数十年的研究与产品决策实践之上，而不是一个�
 
 ## OVO 产品生态
 
-OVO 是围绕产品建设的 AI 原生专业服务，分别解决三个问题：
+OVO Lab 是 AI 原生专业服务。我们选择能够充分利用模型能力、但仍需要专业资产、经营状态和履约责任的工作。
 
-- **Askovo** — 研究与验证：判断什么值得做。
-- **Growovo** — 市场进入与增长：让产品找到真实用户。
-- **Verovo** — 经济度量：知道工作花了多少钱、值不值。
+- **Verovo** — AI 经济核验与财务运营：把 AI 支出核到实际任务。
+- **Growovo** — 收入增长与销售开发：交付合格商机，不是发送量。
+- **Askovo** — 实证研究与需求验证：用一手证据验证产品决定。
+- **Folovo** — 专业信息与内容运营（early preview）：把持续信息优势变成专业内容。
 
 ## 继续了解
 

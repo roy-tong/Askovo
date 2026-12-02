@@ -1533,7 +1533,31 @@ def _markdown_cell(value: Any) -> str:
     return str(value or "—").replace("|", "\\|").replace("\n", " ")
 
 
-def _business_detail_lines(chain: dict[str, Any]) -> list[str]:
+BUSINESS_STATUS_WORDS = {
+    "draft": "草稿",
+    "hypothesis": "仍是假设",
+    "needs-validation": "待验证",
+    "validated": "已验证",
+    "decided": "已决定",
+    "rejected": "已否决",
+    "deprioritized": "暂缓",
+    "open": "进行中",
+    "unknown": "未记录",
+}
+BUSINESS_CONFIDENCE_WORDS = {"low": "低", "medium": "中", "high": "高", "unknown": "未评估"}
+BUSINESS_STATE_WORDS = {
+    "delivery": {"unplanned": "未开始", "planned": "已计划", "in_progress": "进行中", "delivered": "已交付"},
+    "outcome": {"unmeasured": "未测量", "observing": "观察中", "observed": "已观察"},
+    "causal": {"not-claimed": "不主张因果", "supported": "有支持", "established": "已建立"},
+}
+
+
+def _business_word(mapping: dict, value: Any) -> str:
+    text = str(value or "").strip()
+    return mapping.get(text, "未记录")
+
+
+def _business_detail_lines(chain: dict[str, Any], business_view: bool = False) -> list[str]:
     nodes = chain.get("nodes", {})
     business = nodes.get("business", {}) if isinstance(nodes, dict) else {}
     if not isinstance(business, dict) or not business:
@@ -1541,48 +1565,81 @@ def _business_detail_lines(chain: dict[str, Any]) -> list[str]:
     lines: list[str] = []
     for field, label in (
         ("market_definition", "市场定义"),
-        ("target_segment", "目标细分"),
+        ("target_segment", "目标人群"),
         ("payer", "付费者"),
         ("positioning", "竞争定位"),
-        ("revenue_model", "收入模式"),
-        ("pricing_hypothesis", "价格假设"),
+        ("revenue_model", "怎么收钱"),
+        ("pricing_hypothesis", "定价方向"),
     ):
         if business.get(field):
             lines.append(f"- {label}：{business[field]}")
     for field, label in (
         ("channels", "进入渠道"),
         ("competitive_alternatives", "竞争与替代"),
-        ("cost_drivers", "成本驱动"),
-        ("market_estimates", "市场估计口径"),
-        ("unit_economics_inputs", "单位经济输入"),
-        ("success_metrics", "商业成功指标"),
-        ("non_goals", "商业非目标"),
+        ("cost_drivers", "成本结构"),
+        ("non_goals", "明确不做"),
     ):
         value = business.get(field, [])
         if value:
-            lines.append(f"- {label}：{json.dumps(value, ensure_ascii=False)}")
+            if business_view and isinstance(value, list):
+                lines.append(f"- {label}：{'、'.join(str(item) for item in value)}")
+            else:
+                lines.append(f"- {label}：{json.dumps(value, ensure_ascii=False)}")
+    if business_view:
+        metrics = business.get("success_metrics", [])
+        if isinstance(metrics, list) and metrics:
+            labels = [
+                str(item.get("definition") or item.get("metric_id") or "")
+                for item in metrics if isinstance(item, dict) and (item.get("definition") or item.get("metric_id"))
+            ]
+            if labels:
+                lines.append(f"- 成功指标：{'；'.join(labels)}")
+        if business.get("market_estimates"):
+            lines.append("- 市场口径：已登记，见附录。")
+        if business.get("unit_economics_inputs"):
+            lines.append("- 单位经济输入：已登记，见附录。")
+    else:
+        for field, label in (
+            ("market_estimates", "市场估计口径"),
+            ("unit_economics_inputs", "单位经济输入"),
+            ("success_metrics", "商业成功指标"),
+            ("non_goals", "商业非目标"),
+        ):
+            value = business.get(field, [])
+            if value:
+                lines.append(f"- {label}：{json.dumps(value, ensure_ascii=False)}")
     gate = business.get("gate", {})
     if isinstance(gate, dict) and gate:
-        lines.append(
-            f"- 商业门：`{gate.get('stage', 'G0')}` / `{gate.get('decision', 'hypothesis')}`；"
-            f"负责人：{_gap_or_value(gate.get('owner'), '无法确定谁对投入负责', '补写负责人', compact=True)}；"
-            f"资源承诺：{_gap_or_value(gate.get('resource_commitment'), '无法核对投入的人力和预算', '补写已承诺的人力和预算', compact=True)}；"
-            f"复审触发：{_gap_or_value(gate.get('revisit_trigger'), '无法知道何时重新评审', '补写复审触发条件', compact=True)}"
-        )
+        if business_view:
+            lines.append(
+                f"- 投入门槛：{_gap_or_value(gate.get('decision'), '无法判断这一关怎么过', '补写投入门槛', compact=True)}；"
+                f"负责人：{_gap_or_value(gate.get('owner'), '无法确定谁对投入负责', '补写负责人', compact=True)}；"
+                f"已承诺资源：{_gap_or_value(gate.get('resource_commitment'), '无法核对投入的人力和预算', '补写已承诺的人力和预算', compact=True)}；"
+                f"什么时候重审：{_gap_or_value(gate.get('revisit_trigger'), '无法知道何时重新评审', '补写重审条件', compact=True)}"
+            )
+        else:
+            lines.append(
+                f"- 商业门：`{gate.get('stage', 'G0')}` / `{gate.get('decision', 'hypothesis')}`；"
+                f"负责人：{_gap_or_value(gate.get('owner'), '无法确定谁对投入负责', '补写负责人', compact=True)}；"
+                f"资源承诺：{_gap_or_value(gate.get('resource_commitment'), '无法核对投入的人力和预算', '补写已承诺的人力和预算', compact=True)}；"
+                f"复审触发：{_gap_or_value(gate.get('revisit_trigger'), '无法知道何时重新评审', '补写复审触发条件', compact=True)}"
+            )
     return lines
 
 
-def _product_chain_lines(data: dict[str, Any]) -> list[str]:
+def _product_chain_lines(data: dict[str, Any], include_gaps: bool = True,
+                         business_view: bool = False) -> list[str]:
     flow_value = data.get("flow")
     flow = tuple(flow_value) if isinstance(flow_value, list) and flow_value else REASONING_NODES
     flow_label = " → ".join(REASONING_NODE_LABELS[node] for node in flow)
     lines = [
-        f"> 主链：{flow_label}。证据支撑推理，不替代推理。",
+        f"> {'判断路径' if business_view else '主链'}：{flow_label}。"
+        f"{'依据支持判断，不替代判断。' if business_view else '证据支撑推理，不替代推理。'}",
         "",
     ]
     chains = data.get("chains", [])
     if not isinstance(chains, list) or not chains:
-        lines.append("尚无产品推理链。")
+        lines.append("尚无产品推理链。" if not business_view else "尚无产品判断。")
         return lines
     for chain in chains:
         if not isinstance(chain, dict):
@@ -1593,9 +1650,23 @@ def _product_chain_lines(data: dict[str, Any]) -> list[str]:
             for key, label in (("delivery", "交付"), ("outcome", "结果"), ("causal", "因果")):
                 value = states.get(key, {})
                 if isinstance(value, dict) and value.get("status"):
-                    state_labels.append(f"{label} `{value['status']}`")
-        lines.extend(
-            [
+                    word = (_business_word(BUSINESS_STATE_WORDS.get(key, {}), value["status"])
+                            if business_view else f"`{value['status']}`")
+                    state_labels.append(f"{label} {word}")
+        if business_view:
+            lines.extend([
+                f"### {chain.get('id', 'PR?')} · {chain.get('title', '未命名判断')}",
+                "",
+                f"- 当前阶段：{_business_word(BUSINESS_STATUS_WORDS, chain.get('status'))}"
+                f"；把握：{_business_word(BUSINESS_CONFIDENCE_WORDS, chain.get('confidence'))}",
+                f"- 当前进展：{'；'.join(state_labels) if state_labels else '未记录'}",
+                f"- 需求判断编号：{chain.get('demand_judgment_id') or '未关联'}",
+                "",
+                "| 环节 | 结论 | 为什么这么判断 | 当前阶段 | 依据 |",
+                "|---|---|---|---|---|",
+            ])
+        else:
+            lines.extend([
                 f"### {chain.get('id', 'PR?')} · {chain.get('title', '未命名推理链')}",
                 "",
                 f"- 状态：`{chain.get('status', 'unknown')}`；置信度：`{chain.get('confidence', 'unknown')}`",
@@ -1604,17 +1675,22 @@ def _product_chain_lines(data: dict[str, Any]) -> list[str]:
                 "",
                 "| 节点 | 判断 | 为什么到这一步 | 状态 | 证据 |",
                 "|---|---|---|---|---|",
-            ]
-        )
+            ])
         nodes = chain.get("nodes", {})
         for node in flow:
             value = nodes.get(node, {}) if isinstance(nodes, dict) else {}
             if not isinstance(value, dict):
                 value = {}
-            evidence = ", ".join(f"`{item}`" for item in value.get("evidence_ids", []))
+            evidence_ids = list(value.get("evidence_ids", []))
+            if business_view:
+                evidence = f"{len(evidence_ids)} 条记录" if evidence_ids else "未绑定"
+                status = _business_word(BUSINESS_STATUS_WORDS, value.get("status"))
+            else:
+                evidence = ", ".join(f"`{item}`" for item in evidence_ids)
+                status = f"`{value.get('status', 'unknown')}`"
             lines.append(
                 f"| **{REASONING_NODE_LABELS[node]}** | {_markdown_cell(value.get('statement'))} | "
-                f"{_markdown_cell(value.get('rationale'))} | `{value.get('status', 'unknown')}` | "
+                f"{_markdown_cell(value.get('rationale'))} | {status} | "
                 f"{_markdown_cell(evidence)} |"
             )
         for node in flow:
@@ -1623,52 +1699,65 @@ def _product_chain_lines(data: dict[str, Any]) -> list[str]:
                 continue
             assumptions = value.get("assumptions", [])
             if assumptions:
-                lines.append(f"- {REASONING_NODE_LABELS[node]}假设：{'；'.join(str(item) for item in assumptions)}")
+                label = "前提" if business_view else "假设"
+                lines.append(f"- {REASONING_NODE_LABELS[node]}{label}：{'；'.join(str(item) for item in assumptions)}")
         product = nodes.get("product", {}) if isinstance(nodes, dict) else {}
         if isinstance(product, dict):
             non_goals = product.get("non_goals", [])
             acceptance = product.get("acceptance_criteria", [])
             if non_goals:
-                lines.append(f"- 产品非目标：{'；'.join(str(item) for item in non_goals)}")
+                label = "明确不做" if business_view else "产品非目标"
+                lines.append(f"- {label}：{'；'.join(str(item) for item in non_goals)}")
             if acceptance:
-                lines.append(f"- 产品验收：{'；'.join(str(item) for item in acceptance)}")
-        lines.extend(_business_detail_lines(chain))
+                label = "上线验收" if business_view else "产品验收"
+                lines.append(f"- {label}：{'；'.join(str(item) for item in acceptance)}")
+        lines.extend(_business_detail_lines(chain, business_view=business_view))
         counter = chain.get("counter_evidence_ids", [])
         alternatives = chain.get("alternative_explanations", [])
         review = chain.get("human_review", {})
         gaps = chain.get("gaps", [])
-        lines.append(f"- 替代解释：{'；'.join(str(item) for item in alternatives) if alternatives else '未记录'}")
-        lines.append(f"- 反证：{', '.join(f'`{item}`' for item in counter) if counter else '未记录'}")
+        lines.append(f"- {'其他解释' if business_view else '替代解释'}："
+                     f"{'；'.join(str(item) for item in alternatives) if alternatives else '未记录'}")
+        if business_view:
+            lines.append(f"- 反面信号：{len(counter)} 条" if counter else "- 反面信号：未记录")
+        else:
+            lines.append(f"- 反证：{', '.join(f'`{item}`' for item in counter) if counter else '未记录'}")
         if isinstance(review, dict) and review:
-            lines.append(f"- 人工复核：`{review.get('status', 'pending')}`；{review.get('notes') or '尚无复核说明'}")
+            status = _business_word({"pending": "待复核", "reviewed": "已复核", "accepted": "已接受"}, review.get("status"))
+            lines.append(f"- 人工复核：{status}；{review.get('notes') or '尚无复核说明'}")
             if review.get("risk_acceptance"):
                 lines.append(f"- 风险接受：{review['risk_acceptance']}")
         prioritization = chain.get("prioritization", {})
         if isinstance(prioritization, dict) and any(prioritization.values()):
-            method = _gap_or_value(
-                prioritization.get("method"), "无法核对优先级比较方法", "补写优先级比较方法", compact=True
-            )
             owner = _gap_or_value(
                 prioritization.get("owner"), "无法确定谁做的优先级判断", "补写优先级负责人", compact=True
             )
             rationale = _gap_or_value(
                 prioritization.get("rationale"), "无法复核为什么选这条链路", "补写选择这条链路的理由", compact=True
             )
-            line = f"- 优先级：方法 {method}；负责人 {owner}；理由 {rationale}"
-            factors = prioritization.get("factors", {})
-            if not _delivery_missing(factors):
-                line += f"；因素 {_delivery_value(factors)}"
-            lines.append(line)
+            if business_view:
+                lines.append(f"- 优先级：{rationale}（负责人：{owner}）")
+            else:
+                method = _gap_or_value(
+                    prioritization.get("method"), "无法核对优先级比较方法", "补写优先级比较方法", compact=True
+                )
+                line = f"- 优先级：方法 {method}；负责人 {owner}；理由 {rationale}"
+                factors = prioritization.get("factors", {})
+                if not _delivery_missing(factors):
+                    line += f"；因素 {_delivery_value(factors)}"
+                lines.append(line)
         change_log = chain.get("change_log", [])
-        if isinstance(change_log, list) and change_log:
+        if isinstance(change_log, list) and change_log and not business_view:
             latest = change_log[-1] if isinstance(change_log[-1], dict) else {}
             lines.append(
                 f"- 变更：{len(change_log)} 条；最近 {latest.get('id', '未编号')} "
                 f"{latest.get('base_version', '?')}→{latest.get('new_version', '?')}；"
                 f"投影同步 `{latest.get('projection_sync', 'pending')}`"
             )
-        lines.append(f"- 缺口：{'；'.join(str(item) for item in gaps) if gaps else '未记录'}")
-        lines.append(f"- 下一验证：{chain.get('next_test') or '未记录'}")
+        if include_gaps:
+            lines.append(f"- {'还缺什么' if business_view else '缺口'}："
+                         f"{'；'.join(str(item) for item in gaps) if gaps else '未记录'}")
+        lines.append(f"- {'下一步验证' if business_view else '下一验证'}：{chain.get('next_test') or '未记录'}")
         lines.append("")
     return lines
 
@@ -3148,18 +3237,18 @@ def _prd_lines(data: dict[str, Any]) -> list[str]:
 
         if feature:
             lines.extend([_prd_field("特性主张"), _prd_field("能力承诺")])
-            lines.append(f"- 状态：`{feature.get('status', 'unknown')}`")
+            lines.append(f"- 当前阶段：{PLAN_NODE_STATUS_LABELS.get(str(feature.get('status') or ''), '未记录')}")
             lines.extend(capability_lines)
             lines.append("")
         if product:
             lines.extend([_prd_field(label) for label in ("产品形态", "范围", "非目标")])
-            lines.append(f"- 状态：`{product.get('status', 'unknown')}`")
+            lines.append(f"- 当前阶段：{PLAN_NODE_STATUS_LABELS.get(str(product.get('status') or ''), '未记录')}")
             lines.append("")
         lines.extend(
             [
                 f"**{chain_id} 验收清单（可直接粘贴到 issue / 任务列表）**",
                 "",
-                f"来源：`product-reasoning.json#chains/{chain_id}/nodes`（只读投影，改验收先改主链）",
+                "来源：产品判断链（只读视图；改验收先改主判断）",
                 "",
             ]
         )
@@ -3183,7 +3272,7 @@ def _prd_lines(data: dict[str, Any]) -> list[str]:
         lines.append("特性/产品节点尚未建立；先完成需求到特性、特性到产品的推导，再生成 PRD。")
     lines.extend(
         [
-            "验收清单是研究侧验收参数的只读投影：勾选完成不等于需求已验证、工程放行或发布就绪。",
+            "验收清单只是把研究里的验收条件列出来；勾选完成不等于需求已验证、工程放行或发布就绪。",
             "工程实现标准、测试用例与放行决定由研发与负责人另行制定；每条特性的证据强度与推导理由以主链为准。",
             "",
         ]
@@ -3767,7 +3856,7 @@ def unit_economics_report(reasoning: dict[str, Any], title: str) -> tuple[str, d
     lines = [
         "# 单位经济投影（Unit Economics Projection）",
         "",
-        f"> 来自产品与商业推理主链「{title}」的确定性算术投影。",
+        f"> 来自产品与商业判断「{title}」的确定性算术投影。",
         "> 只对 business 节点中带来源引用、单位匹配的数值输入做计算；null 表示未知，不是零。",
         "> 声明值与计算值不一致时只报告，不替用户改数；缺失声明保持未知，不补默认值。",
         "> 本投影不构成商业证明、发布就绪或因果结论；E4/E5 商业证据、财务评审与人工决策保持独立。",
@@ -3920,6 +4009,91 @@ def psm_report(csv_path: Path, currency: str, study_ref: str = "") -> tuple[str,
     return "\n".join(lines), result
 
 
+DECISION_CODE_WORDS = (
+    ("E4+", "付费/采购"),
+    ("E4-", "拒绝/退订"),
+    ("E5", "持续使用"),
+    ("E3", "方案接受"),
+    ("E2", "行为观察"),
+    ("E1", "自述"),
+    ("E0", "背景"),
+)
+
+
+def _decision_evidence_counts(line: str) -> str:
+    """Turn an evidence-id cell into business counts, preserving the row."""
+    if not line.startswith("|"):
+        return line
+    parts = line.split("|")
+    if len(parts) < 5:
+        return line
+    cell = parts[3]
+    words = re.findall(r"`[^`]+`（([^）]+)）", cell)
+    if not words:
+        return line
+    counts: dict[str, int] = {}
+    for word in words:
+        counts[word] = counts.get(word, 0) + 1
+    parts[3] = " " + "；".join(f"{word} {count} 条" for word, count in counts.items()) + " "
+    return "|".join(parts)
+
+
+def _businessize_decision_package(lines: list[str]) -> list[str]:
+    """Replace research shorthand with business words before the reader sees it."""
+    out: list[str] = []
+    for line in lines:
+        text = _decision_evidence_counts(line)
+        text = text.replace("## 1. 机会地图（Opportunity Map）", "## 1. 机会地图")
+        text = text.replace("## 2. 证据图（Evidence Graph）", "## 2. 依据图")
+        text = text.replace("## 3. 选项与权衡（Options & Trade-offs）", "## 3. 选项与权衡")
+        text = text.replace("## 4. 决策备忘（Decision Memo）", "## 4. 决策备忘")
+        text = text.replace("## 5. 验证清单（Validation Backlog）", "## 5. 验证清单")
+        inline = re.findall(r"`[^`]+`（([^）]+)）", text)
+        if inline and (text.startswith("- 反证：") or text.startswith("- 反面信号：")):
+            inline_counts: dict[str, int] = {}
+            for word in inline:
+                inline_counts[word] = inline_counts.get(word, 0) + 1
+            text = re.sub(
+                r"(?:`[^`]+`（[^）]+）(?:[,，、]\s*)?)+",
+                lambda _: "；".join("%s %d 条" % (word, count) for word, count in inline_counts.items()),
+                text,
+            )
+        text = text.replace("单一主链", "单一判断链")
+        text = text.replace("证据支撑", "依据")
+        text = text.replace("证据等级分布", "依据类型分布")
+        text = text.replace("需求判断链接", "关联判断")
+        text = text.replace("引用证据（等级）", "引用依据（类型）")
+        text = text.replace("`needs-validation`", "待验证").replace("needs-validation", "待验证")
+        text = text.replace("`hypothesis`", "仍是假设").replace("hypothesis", "仍是假设")
+        text = text.replace("`validated`", "已验证").replace("validated", "已验证")
+        text = text.replace("`decided`", "已决定").replace("decided", "已决定")
+        text = text.replace("`04-findings/`", "研究判断")
+        text = text.replace("`askovo audit`", "研究复核").replace("askovo audit", "研究复核")
+        text = text.replace("`askovo check --stage full`", "完整检查")
+        text = re.sub(r"context_key `[^`]+`（链/判定/证据三方一致才有效，以 研究复核 判定为准）",
+                      "研究情境已记录", text)
+        text = re.sub(r"context_key `[^`]+`", "研究情境已记录", text)
+        for code, word in DECISION_CODE_WORDS:
+            text = re.sub(r"(?<![A-Za-z0-9])%s(?![0-9])" % re.escape(code), word, text)
+        text = text.replace("# 决策包 Decision Package：", "# 决策包：")
+        text = text.replace("| 主链 | 机会（场景×用户×痛点） | 状态 | 节点就绪 | 需求判断 | 优先级结论 |",
+                            "| 判断链 | 机会（场景、用户、痛点） | 当前阶段 | 环节就绪 | 关联判断 | 优先级 |")
+        text = text.replace("节点就绪 =", "环节就绪 =")
+        text = text.replace("已决定 才进入第 4 节决策备忘", "只有已决定的方向才进入第 4 节决策备忘")
+        text = text.replace("- 推荐读法：", "- 怎么读：")
+        text = text.replace("商业门：`G0` / ", "投入门槛：")
+        text = text.replace("商业门：G0 / ", "投入门槛：")
+        text = text.replace("资源承诺", "已承诺资源")
+        text = text.replace("置信边界", "判断边界")
+        text = text.replace("交付/结果/因果三态（互相独立，不得互推）：", "交付、结果与因果分开看，不能互相推导：")
+        text = text.replace("交付 `unplanned`", "交付 未开始").replace("结果 `observing`", "结果 观察中").replace("因果 `not-claimed`", "因果 不主张因果")
+        text = text.replace("交付 `planned`", "交付 已计划").replace("交付 `delivered`", "交付 已交付")
+        text = text.replace("结果 `observed`", "结果 已观察").replace("因果 `supported`", "因果 有支持")
+        text = re.sub(r"排序原则：.*", "排序原则：优先做最便宜且能改变决策的验证；各环节的证据门槛以研究复核为准，本清单不重算。", text)
+        out.append(text)
+    return out
+
+
 def _decision_package_lines(
     study: dict[str, Any],
     reasoning: dict[str, Any] | None,
@@ -3950,17 +4124,11 @@ def _decision_package_lines(
         f"- 决策问题：{_gap_or_value(decision.get('question') or study.get('decision_question') or study.get('title'), '读者不知道这份决策包回答什么', '补写决策问题', compact=True)}",
         f"- 决策负责人：{_gap_or_value(decision.get('owner'), '无法确定谁对结论负责', '补写决策负责人', compact=True)}；"
         f"截止：{_gap_or_value(decision.get('deadline'), '无法判断什么时候必须拍板', '补写截止时间', compact=True)}",
-        f"- 审计状态：`{audit_status}`（full audit）",
+        f"- 复核状态：{PLAN_AUDIT_STATUS_LABELS.get(audit_status, audit_status)}",
         "",
-        "> 本包是研究投影：所有判断、证据与缺口以 `04-findings/` 为准；证据强度不等于商业或发布证明。",
+        "> 本包把研究判断整理成决策视图；判断与依据以研究档案为准，证据强度不等于商业或发布证明。",
         "",
     ]
-    if audit_status != "pass":
-        lines.extend([
-            "> **审计未通过：本决策包不是可签收推荐。** 已决链仅作为待修正草案；"
-            "请先修复 `askovo check --stage full` 的失败项。",
-            "",
-        ])
 
     # ── 1. 机会地图 ────────────────────────────────────────────
     lines.extend(["## 1. 机会地图（Opportunity Map）", ""])
@@ -4236,14 +4404,15 @@ def _decision_package_lines(
     lines.append("")
     lines.extend(
         [
-            "## 边界",
+            "## 证据边界",
             "",
-            "决策包是产品与商业推理链的决策侧投影，不构成发布就绪、市场体量、因果或商业成功的证明；"
-            "MRD/PRD/BRD/运营视图均由同一条链投影生成，不产生独立结论；最终产品/商业决定由负责人做出并留痕。",
+            "- 决策包只把研究判断整理成决策视图，不证明总体比例、市场规模、发布就绪或商业成功。",
+            "- MRD、PRD、BRD 和运营视图来自同一条判断链，不产生独立结论。",
+            "- 最终产品与商业决定由负责人做出并留痕；完整检查状态见开头。",
             "",
         ]
     )
-    return lines
+    return _businessize_decision_package(lines)
 
 
 # Evidence-strength markers for the business plan (Roy's hand-written prototype
@@ -4297,6 +4466,34 @@ _CLAIM_BY_LEVEL = {
     "E0": "context", "E1": "need", "E2": "need", "E3": "acceptance",
     "E4+": "commercial", "E5": "commercial", "E4-": "counter",
 }
+
+
+BUSINESS_CLAIM_WORDS = {
+    "need": "需求线索",
+    "acceptance": "方案接受",
+    "commercial": "付费/使用",
+    "counter": "反面信号",
+    "context": "背景",
+}
+BUSINESS_FORM_WORDS = {
+    "open_scene": "场景自述",
+    "direct_solution": "直接使用",
+    "substitute_rejector": "替代或拒绝",
+    "post_purchase_support": "已购维护",
+    "control": "对照",
+    "interview": "访谈",
+    "prototype_test": "原型试用",
+    "behavior_log": "行为记录",
+    "control_survey": "对照问卷",
+}
+
+
+def _business_claim(value: Any) -> str:
+    return BUSINESS_CLAIM_WORDS.get(str(value or ""), str(value or "未标注"))
+
+
+def _business_form(value: Any) -> str:
+    return BUSINESS_FORM_WORDS.get(str(value or ""), str(value or "未记录"))
 
 
 def _evidence_claim(record: dict[str, Any]) -> str:
@@ -4706,14 +4903,14 @@ def _plan_section(
     records = _plan_node_records(node, by_id)
     node_key = {"2": "scene", "3": "user", "4": "pain", "5": "need",
                 "6": "feature", "7": "product", "8": "business"}.get(title.split(".")[0].strip())
-    marker, strength_label, strength_detail = _plan_strength(records, node_key)
+    marker, _, _ = _plan_strength(records, node_key)
     statement = _gap_or_value(
         node.get("statement"),
         "本节判断不完整，无法据此决策",
         "补写该环节的一句话结论",
         compact=True,
     )
-    lines.extend([f"**{marker} {strength_label}｜{statement}**", ""])
+    lines.extend([f"**{PLAN_STRENGTH_WORDS.get(marker, marker)}｜{statement}**", ""])
     for label, value in field_rows:
         if value is None:
             continue
@@ -4734,20 +4931,19 @@ def _plan_section(
     if why:
         lines.append(f"- 为什么这么判断：{why}")
     lines.append("")
-    lines.append(_plan_basis(records))
-    metrics = _plan_node_metrics(records)
-    if metrics:
-        lines.append(metrics)
-    lines.append(f"依据强度：{marker} {strength_label} —— {strength_detail}")
-    if records:
-        counts = web_surface.label_counts(records, qualification)
-        lines.append(f"证据类型：事实 {counts.get(web_surface.TAG_FACT, 0)} 条 · 自述 {counts.get(web_surface.TAG_SELF, 0)} 条")
     quotes = _plan_quotes(records, limit=quote_limit, used=used_quotes)
     if quotes:
         lines.append("来自语料的声音：")
         lines.extend(quotes)
     lines.append("")
     return lines
+
+
+PLAN_STRENGTH_WORDS = {
+    "●": "已观察到",
+    "◐": "有线索",
+    "○": "仍是假设",
+}
 
 
 PLAN_STATUS_LABELS = {
@@ -4901,6 +5097,21 @@ def _plan_chain_records(chain: dict[str, Any], by_id: dict[str, dict[str, Any]])
     return ordered
 
 
+GENERIC_PLAN_RATIONALES = (
+    "该能力只是改变任务结果的一项候选机制",
+    "只有能力能形成边界清晰、可交付和可验收的组合时",
+)
+
+
+def _plan_specific_rationale(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if any(text.startswith(prefix) for prefix in GENERIC_PLAN_RATIONALES):
+        return ""
+    return text
+
+
 def _plan_conclusion_items(chain: dict[str, Any], chain_records: list[dict[str, Any]]) -> list[str]:
     nodes = chain.get("nodes", {}) if isinstance(chain.get("nodes"), dict) else {}
     business = nodes.get("business", {}) if isinstance(nodes.get("business"), dict) else {}
@@ -4909,17 +5120,16 @@ def _plan_conclusion_items(chain: dict[str, Any], chain_records: list[dict[str, 
     gate = business.get("gate", {}) if isinstance(business.get("gate"), dict) else {}
     items: list[str] = []
     families = {str(record.get("source_family") or "") for record in chain_records if record.get("source_family")}
-    span = _plan_time_span(chain_records)
     if chain_records:
-        basis = f"{len(chain_records)} 条可核对原话 · {len(families)} 类来源" + (f" · 时间窗 {span}" if span else "")
-        items.append(f"- **判断依据**：{basis}（每条出处见文末方法档案）")
+        basis = f"{len(chain_records)} 条可核对记录 · {len(families)} 类来源"
+        items.append(f"- **依据**：{basis}")
     what = str(feature.get("statement") or product.get("statement") or "").strip()
     if what:
         items.append(f"- **先做哪一段**：{what}")
-    feature_why = str(feature.get("rationale") or "").strip()
+    feature_why = _plan_specific_rationale(feature.get("rationale"))
     if feature_why:
         items.append(f"- **为什么是这段特性**：{feature_why}")
-    product_why = str(product.get("rationale") or "").strip()
+    product_why = _plan_specific_rationale(product.get("rationale"))
     if product_why:
         items.append(f"- **为什么是这个形态**：{product_why}")
     segment = str(business.get("target_segment") or "").strip()
@@ -4934,7 +5144,7 @@ def _plan_conclusion_items(chain: dict[str, Any], chain_records: list[dict[str, 
     if next_test:
         items.append(f"- **30 天内怎么验证**：{next_test}")
     gate_decision = str(gate.get("decision") or "").strip()
-    if gate_decision:
+    if gate_decision and gate_decision.lower() not in set(PLAN_STATUS_LABELS) | {"open", "unknown"}:
         items.append(f"- **什么算过关**：{gate_decision}")
     failure = str(chain.get("failure_condition") or "").strip()
     if failure:
@@ -4946,12 +5156,6 @@ def _plan_conclusion_items(chain: dict[str, Any], chain_records: list[dict[str, 
         non_goals_text = str(non_goals).strip()
     if non_goals_text:
         items.append("- **明确不做**：" + non_goals_text)
-    status = str(chain.get("status") or "").strip()
-    label = PLAN_STATUS_LABELS.get(status, status or "待确认")
-    assumptions = business.get("assumptions") or []
-    premise = "；".join(str(item) for item in assumptions[:2] if str(item).strip()) if isinstance(assumptions, list) else ""
-    strength = f"- **结论强度**：{label}" + (f"；成立的前提：{premise}" if premise else "")
-    items.append(strength)
     return items
 
 
@@ -5063,29 +5267,27 @@ def _plan_conclusion_verdict(
     audit_status: str,
     study: dict[str, Any] | None,
 ) -> list[str]:
-    """Render a formal conclusion only when evidence and audit both qualify."""
+    """Render one status line, not a per-chain disclaimer block.
+
+    The detailed gaps stay in the final boundary block and the method archive;
+    the reader sees the conclusion or its verification state, then the action.
+    """
     business = (chain.get("nodes") or {}).get("business", {})
     gate = _plan_conclusion_gate(chain, by_id)
     if gate["qualified"] and audit_status == "pass":
         return [f"**结论：{business.get('statement')}**", ""]
-    gaps = list(gate["gaps"])
+    status = str((business or {}).get("status") or "").strip()
     if gate["qualified"]:
-        heading = "**当前判断：完整检查未通过，不作为正式结论**"
-        audit_label = PLAN_AUDIT_STATUS_LABELS.get(audit_status or "not_run", audit_status or "未运行")
-        gaps.insert(
-            0,
-            f"完整检查（`askovo check --stage full`）状态为「{audit_label}」，"
-            "结构、证据链与交付新鲜度校验未全部通过",
-        )
+        label = "待验证（完整检查未通过）"
+    elif status == "validated":
+        label = "待验证（缺少商业证据）"
+    elif status in {"hypothesis", "draft"}:
+        label = "假设（待验证）"
+    elif status == "needs-validation":
+        label = "待验证（有线索）"
     else:
-        heading = "**当前判断：证据不足**"
-    return [
-        heading, "",
-        f"- **现有证据能支持什么**：{gate['support']}",
-        f"- **缺口是什么**：{'；'.join(gaps)}",
-        f"- **下一步补证动作**：{_plan_conclusion_next_step(chain, study, gate)}",
-        "",
-    ]
+        label = PLAN_STATUS_LABELS.get(status, status or "待确认")
+    return [f"**判断：{label}**", ""]
 
 
 def _plan_conclusion_lines(
@@ -5118,15 +5320,10 @@ def _plan_conclusion_lines(
     if not entries:
         return []
 
-    intro = ("这一节把后面的七段推理收成可执行的决定：做什么、卖给谁、怎么收钱、先验证什么。"
-             "判断的依据、数据基础和用户原话仍在后面各节。"
-             "只有商业环节完成验证、绑定合格的商业证据（成交、付费或可核对的商业行为）"
-             "且完整检查通过时，才给出正式结论。")
     if len(entries) == 1:
         chain, _, items = entries[0]
         return [
             "## 0. 结论与推进建议", "",
-            f"> {intro}", "",
             *_plan_conclusion_verdict(chain, by_id, audit_status, study),
             *_plan_narrative(chain),
             *items,
@@ -5135,16 +5332,13 @@ def _plan_conclusion_lines(
 
     lines: list[str] = [
         "## 0. 多链结论与推进建议", "",
-        f"> {intro} 本节先横向比较各条候选链，再逐链给出结论；正文的七环节只展开优先级最高的一条，其余链路见“其他候选链路”与决策包。",
-        "",
-        "| 链路 | 状态 | 依据强度 | 先做哪一段 | 下一步验证 | 失败线 | 优先级判断 |",
-        "|---|---|---|---|---|---|---|",
+        "| 链路 | 状态 | 先做哪一段 | 下一步验证 | 失败线 | 优先级判断 |",
+        "|---|---|---|---|---|---|",
     ]
     for chain, chain_records, _ in entries:
         nodes = chain.get("nodes", {}) if isinstance(chain.get("nodes"), dict) else {}
         feature = nodes.get("feature", {}) if isinstance(nodes.get("feature"), dict) else {}
         product = nodes.get("product", {}) if isinstance(nodes.get("product"), dict) else {}
-        marker, strength, _ = _plan_strength(chain_records)
         priority = str((chain.get("prioritization") or {}).get("rationale") or "未排序").replace("|", "\\|")
         what = _gap_or_value(
             feature.get("statement") or product.get("statement"),
@@ -5158,11 +5352,11 @@ def _plan_conclusion_lines(
         failure = _gap_or_value(
             chain.get("failure_condition"), "无法判断何时止损", "补写失败线", compact=True
         ).replace("|", "\\|")
-        status = str(chain.get("status") or "未提供")
+        status = PLAN_NODE_STATUS_LABELS.get(str(chain.get("status") or ""), "未记录")
         chain_id = str(chain.get("id") or "PR?")
         title_safe = str(chain.get("title") or "").replace("|", "\\|")
         lines.append(
-            f"| `{chain_id}` {title_safe} | `{status}` | {marker} {strength} "
+            f"| `{chain_id}` {title_safe} | {status} "
             f"| {what} | {next_test} | {failure} | {priority} |"
         )
     lines.append("")
@@ -5170,7 +5364,6 @@ def _plan_conclusion_lines(
         lines.extend([
             f"### 结论 · {chain.get('id', 'PR?')} · {chain.get('title', '未命名主线')}", "",
             *_plan_conclusion_verdict(chain, by_id, audit_status, study),
-            *_plan_narrative(chain),
             *items,
             "",
         ])
@@ -5253,7 +5446,6 @@ def _plan_corpus_profile(records: list[dict[str, Any]]) -> list[str]:
     if years:
         lines.append("- 年份分布：" + " · ".join(f"{year} 年 {count} 条" for year, count in sorted(years.items())))
     lines.append("- 用途构成：" + " · ".join(f"{label} {count} 条" for label, count in sorted(roles.items(), key=lambda item: -item[1])))
-    lines.append("- 读法：这些数字说明“看了多少、看到哪几类人”，不代表人群比例，也不能外推市场规模。")
     lines.append("")
     return lines
 
@@ -5287,6 +5479,61 @@ def _plan_capability_lines(feature: dict[str, Any]) -> list[str]:
     return lines if len(lines) > 2 else []
 
 
+def _plan_gap_lines(chains: list[dict[str, Any]]) -> list[str]:
+    """Aggregate repeated research gaps once, in the method archive."""
+    grouped: dict[str, list[str]] = {}
+    for chain in chains:
+        chain_id = str(chain.get("id") or "PR?")
+        gaps = chain.get("gaps", [])
+        if not isinstance(gaps, list):
+            continue
+        for gap in gaps:
+            text = str(gap).strip()
+            if text:
+                grouped.setdefault(text, []).append(chain_id)
+    if not grouped:
+        return []
+    lines = ["### 研究缺口（按链）", ""]
+    for text, ids in grouped.items():
+        lines.append(f"- {'、'.join(ids)}：{text}")
+    lines.append("")
+    return lines
+
+
+def _plan_boundary_lines(
+    chains: list[dict[str, Any]],
+    records: list[dict[str, Any]],
+    by_id: dict[str, dict[str, Any]],
+    audit_status: str,
+) -> list[str]:
+    """One compact risk note at the end; the body carries the argument."""
+    total = len(chains)
+    validated = needs = hypothesis = 0
+    for chain in chains:
+        nodes = chain.get("nodes", {}) if isinstance(chain.get("nodes"), dict) else {}
+        business = nodes.get("business", {}) if isinstance(nodes.get("business"), dict) else {}
+        status = str(business.get("status") or chain.get("status") or "hypothesis")
+        if _plan_conclusion_gate(chain, by_id)["qualified"]:
+            validated += 1
+        elif status in {"needs-validation", "decided"}:
+            needs += 1
+        else:
+            hypothesis += 1
+    audit_label = PLAN_AUDIT_STATUS_LABELS.get(audit_status or "not_run", audit_status or "未运行")
+    if total:
+        first = (f"- {total} 条链中 {validated} 条完成商业验证；"
+                 f"{needs} 条待验证、{hypothesis} 条仍是假设，未验证方向不写成产品承诺。")
+    else:
+        first = "- 尚未建立业务链；本方案不把研究假设写成产品承诺。"
+    return [
+        "## 证据边界",
+        "",
+        first,
+        "- 记录数不是用户数，市场规模不是订单，报价不是成交，样机指标不是客户验收；每一层分别设停止条件。",
+        f"- 各链停止条件见第 9 节；完整检查：{audit_label}，证据等级与缺口见附录。",
+    ]
+
+
 def _plan_lines(
     study: dict[str, Any],
     reasoning: dict[str, Any] | None,
@@ -5310,23 +5557,11 @@ def _plan_lines(
     lines: list[str] = [
         f"# 业务方案 Business Plan：{study.get('title', '')}",
         "",
-        f"> 状态：草稿（未签收）。产品类型：{route.get('domain_label') or _study_labels(study)[0]}；"
-        f"阶段：{route.get('stage_label') or _study_labels(study)[1]}。",
-        "",
-        "> 读法：每个判断都标注**依据强度**——● 已观察到（多个来源族观察；相关性未证明独立）· ◐ 有线索（单案例或口头线索）· ○ 假设（尚无采集记录，待验证）——"
-        "以及**数据基础**（来源、语料量、时间窗）与**来自语料的声音**（用户原话或典型情况）。"
-        "“暂无采集数据”表示还没研究到这一步，不等于没有需求。",
-        "",
-        "> 时间分层：数字与图表截至最新输入时间，判断文字形成于判断链最后一次写入。"
-        "两者不一致时以数字和图表的生成时间为准，并重跑 `askovo deliver <study> --kind plan` 重新生成判断。",
+        f"> 状态：草稿（未签收）｜产品类型：{route.get('domain_label') or _study_labels(study)[0]}"
+        f"｜阶段：{route.get('stage_label') or _study_labels(study)[1]}"
+        f"｜完整检查：{PLAN_AUDIT_STATUS_LABELS.get(audit_status, audit_status)}。",
         "",
     ]
-    if audit_status != "pass":
-        lines.extend([
-            "> **审计未通过：本方案不能作为已审核结论或签收依据。** "
-            "请先运行 `askovo check --stage full` 并修复失败项。",
-            "",
-        ])
 
     conclusion = _plan_conclusion_lines(chains, records, by_id, audit_status, study)
     if conclusion:
@@ -5341,8 +5576,6 @@ def _plan_lines(
         f"- 负责人：{_gap_or_value(decision.get('owner'), '无法确定谁对结论负责', '补写决策负责人', compact=True)}；"
         f"截止：{_gap_or_value(decision.get('deadline'), '无法判断什么时候必须拍板', '补写截止时间', compact=True)}"
     )
-    overall = _plan_basis(records)
-    lines.append(f"- {overall}")
     lines.append("")
     if not chains:
         lines.extend([
@@ -5350,32 +5583,19 @@ def _plan_lines(
             "先用 `askovo do` 建立研究框架并采集数据，再输出业务方案。",
             "",
         ])
-    for chain in chains:
+    for chain in chains[:1]:
         nodes = chain.get("nodes", {}) if isinstance(chain.get("nodes"), dict) else {}
-        chain_records: list[dict[str, Any]] = []
-        chain_seen: set[str] = set()
-        for node_name in REASONING_NODES:
-            node = nodes.get(node_name, {})
-            if not isinstance(node, dict):
-                continue
-            for record in _plan_node_records(node, by_id):
-                record_id = str(record.get("record_id"))
-                if record_id not in chain_seen:
-                    chain_records.append(record)
-                    chain_seen.add(record_id)
-        chain_marker, chain_strength, _ = _plan_strength(chain_records)
-        lines.append(f"**{chain.get('id', 'PR?')} · {chain.get('title', '未命名主线')}**"
-                     f"（整体依据强度：{chain_marker} {chain_strength}）")
+        lines.append(f"**{chain.get('id', 'PR?')} · {chain.get('title', '未命名主线')}**")
         lines.append("")
-        lines.append("| 环节 | 结论（一句话） | 依据强度 | 数据基础 |")
-        lines.append("|---|---|---|---|")
+        lines.append("| 环节 | 结论（一句话） |")
+        lines.append("|---|---|")
         for node_name in REASONING_NODES:
             node = nodes.get(node_name, {})
             if not isinstance(node, dict):
                 continue
             node_records = _plan_node_records(node, by_id)
-            basis = f"{len(node_records)} 条语料" if node_records else "暂无采集数据"
-            node_marker, node_strength, _ = _plan_strength(node_records, node_name)
+            node_marker, _, _ = _plan_strength(node_records, node_name)
+            node_marker = PLAN_STRENGTH_WORDS.get(node_marker, node_marker)
             statement = _gap_or_value(
                 node.get("statement"),
                 "本节判断不完整，无法据此决策",
@@ -5383,8 +5603,7 @@ def _plan_lines(
                 compact=True,
             ).replace("|", "\\|")
             lines.append(
-                f"| {REASONING_NODE_LABELS.get(node_name, node_name)} | {statement} "
-                f"| {node_marker} {node_strength} | {basis} |"
+                f"| {REASONING_NODE_LABELS.get(node_name, node_name)} | {node_marker} {statement} |"
             )
         lines.append("")
 
@@ -5393,7 +5612,7 @@ def _plan_lines(
         lines.extend(profile)
     if len(chains) > 1:
         lines.extend([
-            "> 多链说明：第 2–8 节只展开优先级最高的一条主线；其余候选链路的状态、下一步与失败线见第 0 节比较表和第 9 节，完整七环节见决策包或 `04-findings/product-reasoning.json`。",
+            "> 多链说明：第 2–8 节只展开优先级最高的一条主线；其余候选链路的状态、下一步与失败线见第 0 节比较表和第 9 节，完整七环节见决策包。",
             "",
         ])
 
@@ -5525,11 +5744,6 @@ def _plan_lines(
             lines.append(f"- 下一步最便宜、最能改变决策的验证：{chain.get('next_test')}")
         if chain.get("failure_condition"):
             lines.append(f"- 什么情况说明这个方向错了：{chain.get('failure_condition')}")
-        gaps = chain.get("gaps", [])
-        if isinstance(gaps, list) and gaps:
-            lines.append("- 待补的研究缺口：")
-            for item in gaps:
-                lines.append(f"  - {item}")
         lines.append("")
     if not chains:
         lines.append("（建立七节点推理后，本节给出替代解释、反面信号与下一步验证。）")
@@ -5554,13 +5768,13 @@ def _plan_lines(
     lines.append("")
     lines.append(f"- 样本量：{len(records)} 条语料；时间窗：{_plan_time_span(records) or '未记录'}")
     lines.append(f"- 证据等级分布：{json.dumps(level_counts, ensure_ascii=False)}；人工复核状态：{json.dumps(review_counts, ensure_ascii=False)}")
-    lines.append("- 依据强度规则（确定性，从各环节引用记录计算，非人工指定）：● = 观察级记录（E2/E3/E4+/E5："
-                 "行为、接受或付费）≥2 条且来自 ≥2 个来源族；◐ = 存在 E1 及以上记录但未达 ●；"
-                 "○ = 无 E1 及以上记录。E4-（拒绝/退订等反向行为）计入反面信号，不计入强度。"
+    lines.append("- 依据强度规则（确定性，从各环节引用记录计算，非人工指定）：已观察到 = 观察级记录（E2/E3/E4+/E5："
+                 "行为、接受或付费）≥2 条且来自 ≥2 个来源族；有线索 = 存在 E1 及以上记录但未达「已观察到」；"
+                 "仍是假设 = 无 E1 及以上记录。E4-（拒绝/退订等反向行为）计入反面信号，不计入强度。"
                  "多个来源族只表示 source_family 字符串不同，相关性未证明独立；强度是阅读辅助，不证明总体比例、市场规模或因果。")
     chain_states = "；".join(f"{chain.get('id', 'PR?')}={chain.get('status', '')}" for chain in chains) or "未建立"
-    lines.append(f"- 链/判定状态（原始口径）：{chain_states}")
-    lines.append(f"- 结构审计：{audit_status}（`askovo check --stage full`）")
+    lines.append(f"- 各链状态（研究口径）：{chain_states}")
+    lines.append(f"- 结构复核：{PLAN_AUDIT_STATUS_LABELS.get(audit_status, audit_status)}（`askovo check --stage full`）")
     prohibited = (study.get("scope") or {}).get("prohibited_inferences", [])
     if isinstance(prohibited, list) and prohibited:
         lines.append("- 本方案禁止的推断：")
@@ -5568,13 +5782,9 @@ def _plan_lines(
             lines.append(f"  - {item}")
     lines.append("")
     lines.extend(_capture_provenance_lines(records))
+    lines.extend(_plan_gap_lines(chains))
 
-    lines.extend([
-        "## 边界",
-        "",
-        "本方案是七节点推理链的业务视图，不证明总体比例、市场规模或因果；"
-        "“暂无采集数据”的判断待数据补齐后更新；最终产品与商业决定由负责人做出并留痕。",
-    ])
+    lines.extend(_plan_boundary_lines(chains, records, by_id, audit_status))
     return lines
 
 
@@ -5628,12 +5838,12 @@ def _analysis_lines(study: dict[str, Any], reasoning: dict[str, Any] | None, evi
         except OSError:
             continue
     raw_lines = len(raw_ids) or raw_total
-    funnel_source = "02-data/raw 去重后的条数（跨波次重复已合并）"
+    funnel_source = "原始材料去重后的条数（跨批次重复已合并）"
     summary = _collection_summary(study_dir)
     if summary.get("raw_records"):
         try:
             raw_lines = int(summary["raw_records"])
-            funnel_source = "01-sources/collection-summary.json 登记的五波累计口径"
+            funnel_source = "采集汇总登记的五批累计口径"
         except (TypeError, ValueError):
             pass
     screened_ids: set[str] = set()
@@ -5668,9 +5878,9 @@ def _analysis_lines(study: dict[str, Any], reasoning: dict[str, Any] | None, evi
         "| 阶段 | 数量 | 口径 |",
         "|---|---|---|",
         f"| 原始记录 | {raw_lines} | {funnel_source} |",
-        f"| 关键词筛选 | {screened_count} | screened-*.jsonl 去重后的条数 |",
-        f"| 编码证据 | {len(records)} | 02-data/evidence.jsonl 的条数 |",
-        f"| 进入判断 | {len(judged)} | 需求判断引用的唯一条数 |",
+        f"| 关键词筛选 | {screened_count} | 筛选后去重条数 |",
+        f"| 已登记依据 | {len(records)} | 已登记的依据条数 |",
+        f"| 进入判断 | {len(judged)} | 判断引用的唯一条数 |",
         "",
     ])
 
@@ -5735,7 +5945,7 @@ def _analysis_lines(study: dict[str, Any], reasoning: dict[str, Any] | None, evi
     lines.append("")
 
     # 4. 判断覆盖
-    lines.extend(["## 4. 判断覆盖", "", "| 环节 | 引用条数 | 观察条数 | 平台数 | 依据强度 |", "|---|---|---|---|---|"])
+    lines.extend(["## 4. 判断覆盖", "", "| 环节 | 引用条数 | 观察条数 | 平台数 | 把握程度 |", "|---|---|---|---|---|"])
     empty_nodes: list[str] = []
     for chain in chains:
         nodes = chain.get("nodes", {}) if isinstance(chain.get("nodes"), dict) else {}
@@ -5749,11 +5959,11 @@ def _analysis_lines(study: dict[str, Any], reasoning: dict[str, Any] | None, evi
             observed_count = sum(1 for record in node_records if str(record.get("evidence_level") or "") in observed_levels)
             platforms = {str(record.get("source_family") or "") for record in node_records if record.get("source_family")}
             lines.append(
-                f"| {REASONING_NODE_LABELS.get(node_name, node_name)} | {len(node_records)} | {observed_count} | {len(platforms)} | {marker} {strength} |"
+                f"| {REASONING_NODE_LABELS.get(node_name, node_name)} | {len(node_records)} | {observed_count} | {len(platforms)} | {PLAN_STRENGTH_WORDS.get(marker, marker)} |"
             )
     lines.append("")
     if empty_nodes:
-        lines.append("- 尚未有证据的环节：" + "、".join(empty_nodes) + "。")
+        lines.append("- 还缺依据的环节：" + "、".join(empty_nodes) + "。")
     lines.append("")
 
     # 5. 集中度与重复
@@ -5781,8 +5991,8 @@ def _analysis_lines(study: dict[str, Any], reasoning: dict[str, Any] | None, evi
         for value in chain.get("counter_evidence_ids") or []:
             counter_ids.add(str(value))
     counter_records = [by_id[value] for value in counter_ids if value in by_id]
-    lines.extend(["## 6. 反证", ""])
-    lines.append(f"- 链上登记的反证：{len(counter_records)} 条。")
+    lines.extend(["## 6. 反面信号", ""])
+    lines.append(f"- 已登记的反面信号：{len(counter_records)} 条。")
     for record in counter_records[:8]:
         excerpt = str(record.get("text_excerpt") or record.get("evidence_basis") or "").strip()
         lines.append(f"  - {PLAN_SOURCE_LABELS.get(str(record.get('source_family') or ''), str(record.get('source_family') or ''))}：{excerpt[:80]}")
@@ -5832,65 +6042,58 @@ def _analysis_lines(study: dict[str, Any], reasoning: dict[str, Any] | None, evi
     ])
     lines.extend(_capture_provenance_lines(records, heading="## 11."))
     lines.extend([
-        "## 边界",
+        "## 证据边界",
         "",
-        "本报告是语料的描述性统计，不证明总体比例、市场规模或因果；样本来自公开社区，说话的人不等于目标人群，条数不等于需求强度。",
+        "- 本报告只描述采集到什么、覆盖到谁，不推总体比例、市场规模或因果。",
+        "- 样本来自公开社区，说话的人不等于目标人群，条数不等于需求强度。",
+        "- 判断是否成立仍以研究复核和真实业务行为为准。",
         "",
     ])
     return lines
 
 
 def _report_risk_lines(reasoning: dict[str, Any] | None, by_id: dict[str, dict[str, Any]]) -> list[str]:
-    """Fill the combined report's counter-evidence / gap / next-step section."""
+    """One compact risk table; the per-chain detail stays in the method archive."""
     chains = reasoning.get("chains", []) if isinstance(reasoning, dict) else []
     chains = [chain for chain in chains if isinstance(chain, dict)]
     lines = [
-        "## 反证、缺口与下一步", "",
-        "> 这一节只列已登记的替代解释、反面信号、缺口与验证动作；没有记录的方向写“未登记”，不补假设。", "",
+        "## 反面信号、缺口与下一步", "",
+        "| 链路 | 替代解释与反面信号 | 缺口 | 下一步 / 失败线 |",
+        "|---|---|---|---|",
     ]
     if not chains:
-        lines.extend(["（尚未建立七节点链，暂无反证与缺口。）", ""])
+        lines.extend(["| — | 尚未建立七节点链 | — | — |", ""])
         return lines
     for chain in chains:
-        lines.extend([f"### {chain.get('id', 'PR?')} · {chain.get('title', '')}", ""])
+        chain_id = str(chain.get("id") or "PR?")
         alternatives = chain.get("alternative_explanations") or []
-        lines.append("**替代解释**")
-        if isinstance(alternatives, list) and alternatives:
-            for item in alternatives:
-                lines.append(f"- {item}")
-        else:
-            lines.append("- 未登记")
-        lines.append("")
-        lines.append("**反面信号**")
+        alternative_text = "；".join(str(item) for item in alternatives[:2] if str(item).strip()) if isinstance(alternatives, list) else ""
         counter_ids = chain.get("counter_evidence_ids") or []
-        printed = 0
+        counter_bits = []
         for record_id in counter_ids if isinstance(counter_ids, list) else []:
             record = by_id.get(str(record_id))
             if record is None:
                 continue
-            excerpt = _evidence_text(record)[:110]
-            lines.append(f"- `{record_id}` · {_plan_source_label(record)}：{excerpt}")
-            printed += 1
-            if printed >= 5:
-                lines.append(f"- 其余 {max(0, len(counter_ids) - printed)} 条见 `02-data/evidence.jsonl`")
+            counter_bits.append(f"`{record_id}` {_evidence_text(record)[:80]}")
+            if len(counter_bits) >= 2:
                 break
-        if not printed:
-            lines.append("- 未登记")
-        lines.append("")
-        lines.append("**缺口**")
+        signal = "；".join(part for part in (
+            alternative_text,
+            "反面：" + "；".join(counter_bits) if counter_bits else "",
+        ) if part) or "未登记"
         gaps = chain.get("gaps") or []
-        if isinstance(gaps, list) and gaps:
-            for item in gaps:
-                lines.append(f"- {item}")
-        else:
-            lines.append("- 未登记")
-        lines.append("")
-        if chain.get("next_test"):
-            lines.append(f"**下一验证**：{chain.get('next_test')}")
-            lines.append("")
-        if chain.get("failure_condition"):
-            lines.append(f"**失败线**：{chain.get('failure_condition')}")
-            lines.append("")
+        gap_text = "；".join(str(item) for item in gaps if str(item).strip()) if isinstance(gaps, list) else ""
+        next_test = str(chain.get("next_test") or "").strip()
+        failure = str(chain.get("failure_condition") or "").strip()
+        action = "；".join(part for part in (
+            f"下一步：{next_test}" if next_test else "",
+            f"失败线：{failure}" if failure else "",
+        ) if part) or "未登记"
+        lines.append(
+            f"| `{_markdown_cell(chain_id)}` | {_markdown_cell(signal)[:240]} "
+            f"| {_markdown_cell(gap_text)[:200]} | {_markdown_cell(action)[:220]} |"
+        )
+    lines.append("")
     return lines
 
 
@@ -5910,7 +6113,7 @@ def _report_decision_lines(reasoning: dict[str, Any] | None, by_id: dict[str, di
         lines.extend([f"> 已记录的 `decided` 链：{', '.join(str(chain.get('id')) for chain in decided)}。"
                       "`decided` 只记录产品/商业选择，不等于发布就绪或商业成功。", ""])
     lines.extend([
-        "| 链路 | 状态 | 依据强度 | 建议 | 下一步验证 | 失败线 |",
+        "| 链路 | 当前阶段 | 把握程度 | 建议 | 下一步验证 | 失败线 |",
         "|---|---|---|---|---|---|",
     ])
     for chain in chains:
@@ -5921,8 +6124,8 @@ def _report_decision_lines(reasoning: dict[str, Any] | None, by_id: dict[str, di
         failure = str(chain.get("failure_condition") or "待补").replace("|", "\\|")
         title = str(chain.get("title") or "").replace("|", "\\|")
         lines.append(
-            f"| `{chain.get('id', 'PR?')}` {title} | `{chain.get('status', 'unknown')}` | {marker} {strength} "
-            f"| {priority} | {next_test} | {failure} |"
+            f"| `{chain.get('id', 'PR?')}` {title} | {PLAN_NODE_STATUS_LABELS.get(str(chain.get('status') or ''), '未记录')} "
+            f"| {PLAN_STRENGTH_WORDS.get(marker, marker)} | {priority} | {next_test} | {failure} |"
         )
     lines.append("")
     gaps = []
@@ -5932,7 +6135,7 @@ def _report_decision_lines(reasoning: dict[str, Any] | None, by_id: dict[str, di
     if gaps:
         lines.extend(["**待补缺口**", "", *gaps, ""])
     lines.extend([
-        "**决定前的最低动作**：先完成上一节各链的 `next_test`；任何声称“已验证”的结论都需要 E3（方案接受）与 E4+/E5（付费/采购）证据，且证据与判断共享同一 `context_key`。",
+        "**决定前的最低动作**：先完成上一节各链的下一步验证；任何声称“已验证”的结论都需要方案接受和付费/采购证据，而且证据与判断来自同一项研究。",
         "",
     ])
     return lines
@@ -6082,6 +6285,37 @@ def _write_evidence_gap(study_dir: Path, kind: str, gate: dict[str, Any]) -> Pat
     ]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
+
+
+def _language_review(text: str, kind: str) -> dict[str, Any] | None:
+    """Optional shared-language review; absence is reported as None, not a pass."""
+    try:
+        import shared_capabilities
+    except ImportError:
+        return None
+    module = shared_capabilities.content_module("language")
+    if module is None:
+        return None
+    profile = "technical" if kind in {"analysis", "lifecycle", "role", "tracker"} else "business"
+    try:
+        result = module.audit_text(text, profile=profile)
+    except Exception:
+        return None
+    return result if isinstance(result, dict) else None
+
+
+def _apply_language_gate(result: dict[str, Any], language_review: dict[str, Any] | None,
+                         kind: str) -> dict[str, Any]:
+    """Attach the review; block business narratives that still speak in engine terms."""
+    if language_review is None:
+        return result
+    result["language_review"] = language_review
+    result["language_ok"] = bool(language_review.get("ok"))
+    if not result["language_ok"] and kind in {"plan", "needs", "memo", "report"}:
+        result["status"] = "blocked"
+        result["reason_code"] = "BUSINESS_LANGUAGE_BLOCKED"
+        result["reason"] = "正文含内部术语或技术表达；先把它们移到附录或改成业务语言。"
+    return result
 
 
 def _deliver_artifact(
@@ -6266,14 +6500,13 @@ def _deliver_artifact(
             if baseline_reasoning is not None else None
         )
         path = out_dir / "needs.md"
-        path.write_text(
-            needs_delivery.render(
-                study, reasoning, evidence, audit_status,
-                baseline=baseline_reasoning, baseline_ref=baseline_ref,
-            ),
-            encoding="utf-8",
+        text = needs_delivery.render(
+            study, reasoning, evidence, audit_status,
+            baseline=baseline_reasoning, baseline_ref=baseline_ref,
         )
-        return {
+        language_review = _language_review(text, kind)
+        path.write_text(text, encoding="utf-8")
+        result = {
             "status": "written",
             "path": str(path),
             "kind": kind,
@@ -6284,13 +6517,13 @@ def _deliver_artifact(
             "baseline": baseline_ref or None,
             "comparison": comparison,
         }
+        return _apply_language_gate(result, language_review, kind)
     if kind == "plan":
         path = out_dir / "plan.md"
-        path.write_text(
-            "\n".join(_plan_lines(study, reasoning, evidence, audit_status)) + "\n",
-            encoding="utf-8",
-        )
-        return {
+        text = "\n".join(_plan_lines(study, reasoning, evidence, audit_status)) + "\n"
+        language_review = _language_review(text, kind)
+        path.write_text(text, encoding="utf-8")
+        result = {
             "status": "written",
             "path": str(path),
             "kind": kind,
@@ -6299,26 +6532,26 @@ def _deliver_artifact(
             "evidence_count": evidence["count"],
             "product_reasoning": product_reasoning_summary(reasoning),
         }
+        return _apply_language_gate(result, language_review, kind)
     if kind == "analysis":
         path = out_dir / "analysis.md"
-        path.write_text(
-            "\n".join(_analysis_lines(study, reasoning, evidence, study_dir)) + "\n",
-            encoding="utf-8",
-        )
-        return {
+        text = "\n".join(_analysis_lines(study, reasoning, evidence, study_dir)) + "\n"
+        language_review = _language_review(text, kind)
+        path.write_text(text, encoding="utf-8")
+        result = {
             "status": "written",
             "path": str(path),
             "kind": kind,
             "audit_status": audit_status,
             "evidence_count": evidence["count"],
         }
+        return _apply_language_gate(result, language_review, kind)
     if kind == "decision":
         path = out_dir / "decision-package.md"
-        path.write_text(
-            "\n".join(_decision_package_lines(study, reasoning, evidence, audit_status)) + "\n",
-            encoding="utf-8",
-        )
-        return {
+        text = "\n".join(_decision_package_lines(study, reasoning, evidence, audit_status)) + "\n"
+        language_review = _language_review(text, kind)
+        path.write_text(text, encoding="utf-8")
+        result = {
             "status": "written",
             "path": str(path),
             "kind": kind,
@@ -6327,6 +6560,7 @@ def _deliver_artifact(
             "evidence_count": evidence["count"],
             "product_reasoning": product_reasoning_summary(reasoning),
         }
+        return _apply_language_gate(result, language_review, kind)
     if kind == "signoff":
         if reasoning is not None and audit_failed:
             return {
@@ -6344,11 +6578,10 @@ def _deliver_artifact(
                 "reason": "no product-reasoning chain exists; run askovo chain before sign-off",
             }
         path = out_dir / "signoff.md"
-        path.write_text(
-            _signoff_page(study, reasoning, study_dir, audit_status=audit_status),
-            encoding="utf-8",
-        )
-        return {
+        text = _signoff_page(study, reasoning, study_dir, audit_status=audit_status)
+        language_review = _language_review(text, kind)
+        path.write_text(text, encoding="utf-8")
+        result = {
             "status": "written",
             "path": str(path),
             "kind": kind,
@@ -6357,20 +6590,15 @@ def _deliver_artifact(
             "evidence_count": evidence["count"],
             "product_reasoning": product_reasoning_summary(reasoning),
         }
+        return _apply_language_gate(result, language_review, kind)
     lines = [
         f"# {title}：{study.get('title', '')}",
         "",
         f"> 状态：草稿（未签收）。产品类型：{route.get('domain_label') or _study_labels(study)[0]}；"
         f"阶段：{route.get('stage_label') or _study_labels(study)[1]}。",
-        f"> 审计状态：`{audit_status}`（生成时间：{audit_info.get('generated_at') or '未运行'}）。",
+        f"> 复核状态：{PLAN_AUDIT_STATUS_LABELS.get(audit_status, audit_status)}（生成时间：{audit_info.get('generated_at') or '未运行'}）。",
         "",
     ]
-    if audit_failed:
-        lines.extend([
-            "> **审计未通过：本文件不能作为已审核结论或签收依据。** "
-            "请先运行 `askovo check --stage full` 并修复失败项。",
-            "",
-        ])
     if kind == "report":
         funnel = _collection_summary(study_dir)
         methods = ", ".join(study.get("selected_methods", [])) or "未登记"
@@ -6385,13 +6613,13 @@ def _deliver_artifact(
                 "## 研究方法与样本（支撑层）",
                 "",
                 f"- 方法：{methods}",
-                f"- 样本与流失：{' → '.join(sample_bits)}（漏斗与偏差见 `06-report/analysis.md`）",
+                f"- 样本与流失：{' → '.join(sample_bits)}（漏斗与偏差见语料分析报告）",
                 "",
             ]
         )
-    lines.extend(["## 1. 产品与商业推理主链", ""])
+    lines.extend(["## 1. 产品与商业判断", ""])
     if reasoning is not None:
-        lines.extend(_product_chain_lines(reasoning))
+        lines.extend(_product_chain_lines(reasoning, include_gaps=kind not in {"memo", "report"}, business_view=True))
     else:
         lines.extend(
             [
@@ -6438,9 +6666,9 @@ def _deliver_artifact(
             )
     lines.extend(
         [
-            "## 支撑证据",
+            "## 依据清单",
             "",
-            "| 证据 | 类型 | 证据形式 | 说明 |",
+            "| 依据 | 类型 | 记录形式 | 说明 |",
             "|---|---|---|---|",
         ]
     )
@@ -6452,8 +6680,8 @@ def _deliver_artifact(
             or ""
         )[:120].replace("|", "\\|")
         lines.append(
-            f"| `{record.get('record_id')}` | {_evidence_claim(record)} | "
-            f"{_evidence_form(record)} | {basis} |"
+            f"| `{record.get('record_id')}` | {_business_claim(_evidence_claim(record))} | "
+            f"{_business_form(_evidence_form(record))} | {basis} |"
         )
     if not evidence["records"]:
         lines.append("| — | — | — | 尚无导入证据 |")
@@ -6470,7 +6698,7 @@ def _deliver_artifact(
         lines.extend(
             [
                 "",
-                "## 反证、缺口与下一步",
+                "## 反面信号、缺口与下一步",
                 "",
                 "尚未建立推理主链，暂无已登记的反证、缺口与下一验证；先补齐七环节，再回到本节。",
                 "",
@@ -6479,29 +6707,34 @@ def _deliver_artifact(
     lines.extend(
         [
             "",
-            "## 附录：证据概况",
+            "## 附录：依据概况",
             "",
             f"- 记录数：{evidence['count']}",
-            f"- 采集未评级记录数：{evidence.get('collected_count', 0)}（采集 ≠ 证据，不计入依据）",
-            f"- 按证据形式：{json.dumps(evidence['by_form'], ensure_ascii=False)}",
-            f"- 按结论类型：{json.dumps(evidence['by_claim'], ensure_ascii=False)}",
-            f"- 审计：{'已运行' if audit else '未运行'}",
+            f"- 已采集但未复核的记录：{evidence.get('collected_count', 0)}（采集不等于依据）",
+            f"- 按记录形式：{json.dumps(evidence['by_form'], ensure_ascii=False)}",
+            f"- 按判断类型：{json.dumps(evidence['by_claim'], ensure_ascii=False)}",
+            f"- 复核：{'已运行' if audit else '未运行'}",
             "",
-            "## 边界",
+            "## 证据边界",
             "",
-            "本交付物不证明总体比例、市场规模或因果；证据强度不替代需求到特性、特性到产品的推导理由；可用性、工程性能、商业与安全结论分别有各自证据要求。",
+            "- 本交付物不证明总体比例、市场规模或因果；证据强度不替代需求到特性、特性到产品的推导理由。",
+            "- 可用性、工程性能、商业与安全结论分别有各自证据要求。",
+            f"- 完整检查：{PLAN_AUDIT_STATUS_LABELS.get(audit_status, audit_status)}；未通过时本文件不能作为已审核结论或签收依据。",
         ]
     )
     filename = "user-ops" if kind == "ops" else kind
     path = out_dir / f"{filename}.md"
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return {
+    text = "\n".join(lines) + "\n"
+    language_review = _language_review(text, kind)
+    path.write_text(text, encoding="utf-8")
+    result = {
         "status": "written",
         "path": str(path),
         "kind": kind,
         "evidence_count": evidence["count"],
         "product_reasoning": product_reasoning_summary(reasoning),
     }
+    return _apply_language_gate(result, language_review, kind)
 
 
 def _delivery_audit_info(audit: Any | None) -> dict[str, Any]:
@@ -9888,7 +10121,7 @@ def _analysis_duplicates(records: list[dict[str, Any]]) -> dict[str, Any]:
         "duplicate_groups": duplicates[:20],
         "duplicate_records": sum(len(group) for group in duplicates),
         "unique_records": len(groups),
-        "note": "normalized_text_hash 或正文哈希归并；近重复改写不会被误判为独立主题",
+        "note": "按正文哈希归并；近重复改写不会被误判为独立主题",
     }
 
 

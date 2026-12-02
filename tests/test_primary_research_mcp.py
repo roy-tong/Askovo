@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from skills.askovo.scripts import askovo_mcp, capture_plan
+from skills.askovo.scripts import askovo_mcp, capture_plan, method_acceptance, survey_experiment
 
 
 class PrimaryResearchMcpTest(unittest.TestCase):
@@ -54,6 +54,34 @@ class PrimaryResearchMcpTest(unittest.TestCase):
         })
         self.assertEqual(0, exported["exit_code"], exported)
         self.assertEqual([], json.loads(out.read_text(encoding="utf-8")))
+
+    def test_method_check_mcp_matches_shared_cli_assessment_for_survey_receipt(self):
+        self.assertIn("askovo_method_check", askovo_mcp.TOOL_BUILDERS)
+        spec = self.root / "method-survey.json"
+        document = self.survey_spec()
+        document["survey_id"] = "method-survey"
+        spec.write_text(json.dumps(document), encoding="utf-8")
+        directory = self.root / "method-survey-run"
+        created = askovo_mcp._run_tool("askovo_primary_research", {
+            "action": "survey_create", "spec": str(spec), "out": str(directory),
+        })
+        self.assertEqual(0, created["exit_code"], created)
+        with survey_experiment._connect(directory) as connection:
+            connection.execute("INSERT INTO participants(participant_id,created_at) VALUES('p1','2026-11-25')")
+        survey_experiment._submit(directory, document, "p1", {"q1": "Observed answer"})
+        arguments = {
+            "question": "Has this survey executed?", "method": ["survey-ua"],
+            "reason": "inspect the existing local run", "have": ["participants_or_responses"],
+            "execution_receipt": [{"method_id": "survey-ua", "path": str(directory)}],
+        }
+        result = askovo_mcp._run_tool("askovo_method_check", arguments)
+        expected = method_acceptance.assess(
+            arguments["question"], methods=arguments["method"], reason=arguments["reason"],
+            have=arguments["have"],
+            execution_receipts=[("survey-ua", str(directory))])
+        self.assertEqual(0, result["exit_code"])
+        self.assertEqual(expected, result["result"])
+        self.assertEqual("READY", result["result"]["execution_readiness"])
 
     def test_mcp_landing_create_and_shared_export(self):
         spec = self.root / "landing.json"

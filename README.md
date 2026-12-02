@@ -6,11 +6,16 @@
 
 # Askovo
 
+> 分类：商业项目｜状态：当前推进｜最后整理：2026-12-02
+> 一句话：研究、证据、假设验证与产品决策产品；族内正式仓库。
+
 **Build what people actually need.**
 
-Open-source AI product research and demand validation. Discover real user needs, test product hypotheses, and make better product decisions.
+Open-source AI-native empirical research and demand validation. Organize real user research, test demand assumptions, and return evidence, counterevidence and a reviewable product decision.
 
-Askovo is an AI-native product research and validation service for founders, product teams and builders. Bring a product idea, an assumption or a live product. Your agent uses Askovo to find real user and market evidence, test demand and revisit the decision as the evidence changes.
+*Scope: empirical research and demand validation, not generic report generation.*
+
+Askovo is an AI-native empirical research and demand validation service for founders, product teams and builders. Bring a product idea, an assumption or a live product. Your agent uses Askovo to find real user and market evidence, test demand and revisit the decision as the evidence changes.
 
 [OVO Lab unified website](https://roy-tong.github.io/ovo/) · [Decision replay](https://roy-tong.github.io/Askovo/en/examples/decision-replay.html) · [Quickstart](docs/quickstart.md) · [Current capabilities](docs/feature-status.md)
 
@@ -81,10 +86,10 @@ Run the offline sample first:
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.29.0
+<!--OVO:askovo-stable-->pipx install askovo==2.30.0
 askovo demo<!--/OVO:askovo-stable-->
 # Preview (prerelease acceptance)
-<!--OVO:askovo-preview-->pipx install askovo==2.29.0
+<!--OVO:askovo-preview-->pipx install askovo==2.30.0
 askovo demo<!--/OVO:askovo-preview-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 ```
@@ -129,7 +134,7 @@ Askovo stands on decades of research and product-decision practice, not on a bet
 | Product discovery | Turning research into product decisions |
 | Deep Research | Automating the heavy information work |
 
-The long-term goal is an **autonomous product research and validation service** — closer to an AI-native product research team than to an AI research assistant.
+The long-term goal is an **autonomous empirical research and demand validation service** — closer to an AI-native research team than to an AI research assistant.
 
 ## Roadmap
 
@@ -141,11 +146,12 @@ See [feature status](docs/feature-status.md) for the implementation boundary.
 
 ## OVO ecosystem
 
-OVO is AI-native professional services for the three problems that surround building a product:
+OVO Lab is AI-native professional services. We choose work that benefits from stronger models and general agents, yet still needs professional assets, operations and accountability.
 
-- **Askovo** — research and validation: decide what is worth building.
-- **Growovo** — go-to-market and growth: help the product find real users.
-- **Verovo** — economic measurement: know what the work cost and what it was worth.
+- **Verovo** — AI economics and financial verification: audit AI spend back to actual tasks.
+- **Growovo** — revenue growth and sales development: deliver qualified opportunities, not send volume.
+- **Askovo** — empirical research and demand validation: validate product decisions with primary evidence.
+- **Folovo** — professional information and content operations (early preview): turn sustained information advantage into content.
 
 ## Continue
 

@@ -12,19 +12,28 @@
   默认方法或其子集不需要理由；
 * 方法目录声明的证据形态和风险旗 → 缺什么就列出什么，不当作已具备；
 * 方法目录明说做不到的主张 → FAIL；没声明支持也没声明不支持的 → UNCHECKED；
-* **语义是否最合适永远 UNCHECKED**：结构通过不能冒充「方法选对了」。
+* **语义是否最合适始终 HOST_JUDGED**：结构通过不能冒充「方法选对了」。
 """
 from __future__ import annotations
 
+import json
+import sqlite3
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills" / "askovo" / "scripts"))
 
+import diary_study  # noqa: E402
+import landing_experiment  # noqa: E402
 import method_acceptance  # noqa: E402
+import prototype_experiment  # noqa: E402
 import sure_engine  # noqa: E402
+import survey_experiment  # noqa: E402
 sys.path.pop(0)
 
 
@@ -33,6 +42,140 @@ def _check(row, name):
 
 
 class MethodAcceptanceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def have_for(self, method_id):
+        required = method_acceptance.required_inputs(sure_engine.methods()[method_id])
+        return required["inputs"] + required["clearances"]
+
+    def assess_execution(self, method_id, path, **changes):
+        kwargs = {
+            "reason": "the fixture records actual local execution",
+            "have": self.have_for(method_id),
+            "execution_receipts": [(method_id, str(path))],
+        }
+        kwargs.update(changes)
+        return method_acceptance.assess("本地方法是否实际执行", methods=[method_id], **kwargs)
+
+    def make_import(self, method_id="discovery-interview", record_id="R1", name=""):
+        study = self.root / ("study-" + (name or record_id))
+        (study / "02-data").mkdir(parents=True)
+        (study / "01-sources").mkdir()
+        (study / "study.json").write_text(json.dumps({"product_domain": "software"}),
+                                          encoding="utf-8")
+        source = self.root / ((name or record_id) + ".jsonl")
+        source.write_text(json.dumps({
+            "record_id": record_id, "text": "A specific observed research event",
+            "method_id": method_id, "evidence_form": "self_report",
+        }) + "\n", encoding="utf-8")
+        sure_engine.import_material(study, source, method_id=method_id)
+        return study
+
+    def make_collection(self, records=1, name="collection"):
+        study = self.root / name
+        (study / "02-data").mkdir(parents=True)
+        (study / "01-sources").mkdir()
+        (study / "study.json").write_text(json.dumps({"study_id": name}), encoding="utf-8")
+        raw_records = [{"id": "raw-1", "text": "Observed public research text"}
+                       for _ in range(records)]
+        normalized = [sure_engine._normalize_platform_record(raw, "hackernews", "run-1", "fixture")
+                      for raw in raw_records]
+        written = sure_engine._write_run(
+            study, "hackernews", "run-1", normalized,
+            {"stop_reason": "completed", "requested_records": records}, raw_records)
+        return Path(written["manifest"])
+
+    def make_survey(self, responses=1, name="survey"):
+        root = self.root / name
+        spec = {
+            "schema": survey_experiment.SCHEMA, "survey_id": name, "title": "Local survey",
+            "context_key": "method-check", "consent_notice": "local fixture",
+            "registered_by": "owner", "registered_at": "2026-11-24T00:00:00Z",
+            "max_responses": 2,
+            "questions": [{"question_id": "q1", "text": "What happened?", "kind": "text"}],
+        }
+        survey_experiment.create(spec, root)
+        if responses:
+            with survey_experiment._connect(root) as connection:
+                connection.execute("INSERT INTO participants(participant_id,created_at) VALUES('p1','2026-11-25')")
+            survey_experiment._submit(root, spec, "p1", {"q1": "Observed answer"})
+        return root
+
+    def make_landing(self, exposures=1, name="landing"):
+        root = self.root / name
+        spec = {
+            "schema": landing_experiment.SCHEMA, "experiment_id": name,
+            "hypothesis": {"statement": "B beats A", "falsification_condition": "B does not beat A"},
+            "registered_by": "owner", "registered_at": "2026-11-24T00:00:00Z",
+            "conversion_definition": "registration", "consent_notice": "local fixture",
+            "max_exposures": 2, "population": "local fixture", "planned_sample_per_arm": 1,
+            "window": {"start": "2020-01-01T00:00:00Z", "end": "2030-01-01T00:00:00Z"},
+            "comparability": {"same_task_set": True, "same_acceptance_rubric": True,
+                              "same_budget": True, "controlled_variables": [], "known_differences": []},
+            "variants": [
+                {"arm_id": "control", "role": "control", "title": "A", "body": "A", "cta_label": "Go"},
+                {"arm_id": "treatment", "role": "treatment", "title": "B", "body": "B", "cta_label": "Go"},
+            ],
+        }
+        landing_experiment.create(spec, root)
+        if exposures:
+            with landing_experiment._connect(root) as connection:
+                connection.execute(
+                    "INSERT INTO assignments(participant_id,arm_id,assigned_at) VALUES('p1','control','2026-11-25')")
+            landing_experiment._record_event(root, name, "p1", "control", "exposure",
+                                             at="2026-11-25T10:00:00Z")
+        return root
+
+    def make_prototype(self, observations=1, name="prototype"):
+        root = self.root / name
+        spec = {
+            "schema": prototype_experiment.SCHEMA, "experiment_id": name,
+            "hypothesis": {"statement": "Users complete it", "falsification_condition": "They cannot"},
+            "registered_by": "owner", "registered_at": "2026-11-24T00:00:00Z",
+            "population": "local fixture", "planned_sample_per_arm": 1, "max_participants": 2,
+            "window": {"start": "2026-11-24T00:00:00Z", "end": "2026-11-30T00:00:00Z"},
+            "comparability": {"same_task_set": True, "same_acceptance_rubric": True,
+                              "same_budget": True, "controlled_variables": [], "known_differences": []},
+            "consent_notice": "local fixture",
+            "tasks": [{"task_id": "task-1", "instruction": "Complete it", "success_criteria": "Saved"}],
+        }
+        prototype_experiment.create(spec, root)
+        if observations:
+            prototype_experiment.import_observations(root, [{
+                "observation_id": "obs-1", "participant_ref": "p1", "task_id": "task-1",
+                "observed_at": "2026-11-25T10:00:00Z", "success": True,
+                "duration_seconds": 30, "assistance_required": False, "error_count": 0,
+                "source_ref": "local:obs-1", "consent_ref": "consent-1", "observed_by": "observer",
+            }], imported_by="owner")
+        return root
+
+    def make_diary(self, entries=1, name="diary"):
+        root = self.root / name
+        spec = {
+            "schema": diary_study.SCHEMA, "study_id": name, "objective": "Observe days",
+            "prompt": "What happened?", "consent_notice": "local fixture",
+            "registered_by": "owner", "registered_at": "2026-11-24T00:00:00Z",
+            "window": {"start": "2026-11-24T00:00:00Z", "end": "2026-11-30T00:00:00Z"},
+            "schedule": ["2026-11-25"],
+            "participants": [{"participant_ref": "p1", "screening_ref": "screening:p1"}],
+        }
+        diary_study.create(spec, root)
+        if entries:
+            diary_study.import_entries(root, [{
+                "entry_id": "entry-1", "participant_ref": "p1", "scheduled_date": "2026-11-25",
+                "submitted_at": "2026-11-25T20:00:00Z", "response": "Observed diary event",
+                "source_ref": "local:entry-1", "consent_ref": "consent:p1", "consent_state": "accepted",
+            }], imported_by="owner")
+        return root
+
+    @staticmethod
+    def snapshot(root):
+        return {str(path.relative_to(root)): path.read_bytes()
+                for path in Path(root).rglob("*") if path.is_file()}
+
     def test_unknown_method_fails_and_lists_the_id(self):
         payload = method_acceptance.assess(
             "为什么用户激活率下降", methods=["analytics-cohort", "not-a-method"])
@@ -40,6 +183,7 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual(["not-a-method"], payload["unknown_methods"])
         row = next(item for item in payload["methods"] if item["method_id"] == "not-a-method")
         self.assertEqual("FAIL", _check(row, "method_known")["status"])
+        self.assertEqual("BLOCKED", payload["execution_readiness"])
 
     def test_no_methods_is_not_an_empty_pass(self):
         payload = method_acceptance.assess("为什么用户激活率下降", methods=[])
@@ -73,7 +217,8 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual("host_override", payload["reason_basis"])
         self.assertEqual("PASS", _check(payload["methods"][0], "inputs_present")["status"])
         self.assertEqual("PASS", payload["status"])
-        self.assertEqual("READY", payload["execution_readiness"])
+        self.assertEqual("PASS", payload["structural_validity"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
         self.assertEqual("HOST_JUDGED", payload["semantic_fit"])
         self.assertEqual("NOT_REQUIRED", payload["independent_review"])
         self.assertIn("关键事件叙述", method_acceptance.render(payload))
@@ -88,14 +233,17 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertIn("data_protection_review",
                       "、".join(_check(row, "clearances_present")["missing"]))
 
-    def test_have_list_is_self_reported_not_verified(self):
+    def test_have_list_is_a_declaration_and_is_not_sufficient_for_ready(self):
         payload = method_acceptance.assess(
             "为什么用户激活率下降", methods=["analytics-cohort"],
             have=["event_pipeline", "transaction_records",
                   "production_access_grant", "data_protection_review"])
         self.assertEqual("PASS", _check(payload["methods"][0], "inputs_present")["status"])
+        self.assertEqual("PASS", payload["structural_validity"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
         self.assertIn("have_claims", payload["not_checked"])
-        self.assertIn("没有被逐项核验", payload["not_checked"]["have_claims"])
+        self.assertIn("声明", payload["not_checked"]["have_claims"])
+        self.assertEqual("UNCHECKED", payload["methods"][0]["verification"]["status"])
 
     def test_unsupported_claim_fails_against_the_catalog(self):
         payload = method_acceptance.assess(
@@ -120,7 +268,7 @@ class MethodAcceptanceTests(unittest.TestCase):
             reason="需要理解关键事件", have=["participants_or_responses"],
             decision_impact="high")
         self.assertEqual("PASS", payload["structural_validity"])
-        self.assertEqual("READY", payload["execution_readiness"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
         self.assertEqual("PENDING", payload["independent_review"])
 
     def test_semantic_fit_is_never_passed_by_structure(self):
@@ -169,6 +317,294 @@ class MethodAcceptanceTests(unittest.TestCase):
             alternates=["telemetry-monitoring", "guessed-method"])
         self.assertEqual(["guessed-method"], payload["unknown_alternates"])
         self.assertEqual([], payload["unknown_methods"])
+
+    def test_imported_material_is_verified_by_method_and_raw_bytes(self):
+        study = self.make_import()
+        evidence_path = study / "02-data/evidence.jsonl"
+        record = json.loads(evidence_path.read_text(encoding="utf-8").splitlines()[0])
+        external_raw = self.root / "R1.jsonl"
+        record["source_ref"] = str(external_raw)
+        evidence_path.write_text(json.dumps(record) + "\n", encoding="utf-8")
+        before = self.snapshot(study)
+        raw_before = external_raw.read_bytes()
+        payload = method_acceptance.assess(
+            "访谈材料是否已执行", methods=["discovery-interview"],
+            reason="verified imported material", have=self.have_for("discovery-interview"),
+            material_refs=[("discovery-interview", str(study), "R1")])
+        self.assertEqual("PASS", payload["structural_validity"])
+        self.assertEqual("READY", payload["execution_readiness"])
+        result = payload["methods"][0]["verification"]["material_refs"][0]
+        self.assertEqual("PASS", result["status"])
+        self.assertEqual("imported_record", result["kind"])
+        self.assertEqual(before, self.snapshot(study))
+        self.assertEqual(raw_before, external_raw.read_bytes())
+
+    def test_material_ref_rejects_missing_record_cross_method_and_missing_raw_bytes(self):
+        study = self.make_import()
+        cases = [
+            ("missing_record", "discovery-interview", "missing"),
+            ("cross_method", "survey-ua", "R1"),
+        ]
+        for name, method_id, record_id in cases:
+            with self.subTest(name=name):
+                payload = method_acceptance.assess(
+                    "材料引用是否可核验", methods=[method_id], reason="fixture",
+                    have=self.have_for(method_id),
+                    material_refs=[(method_id, str(study), record_id)])
+                self.assertEqual("PASS", payload["structural_validity"])
+                self.assertEqual("NOT_READY", payload["execution_readiness"])
+                self.assertEqual("UNCHECKED",
+                                 payload["methods"][0]["verification"]["material_refs"][0]["status"])
+        evidence_path = study / "02-data/evidence.jsonl"
+        record = json.loads(evidence_path.read_text(encoding="utf-8").splitlines()[0])
+        raw_path = Path(record["source_ref"])
+        raw_path.unlink()
+        before = self.snapshot(study)
+        payload = method_acceptance.assess(
+            "访谈材料是否已执行", methods=["discovery-interview"], reason="fixture",
+            have=self.have_for("discovery-interview"),
+            material_refs=[("discovery-interview", str(study), "R1")])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+        self.assertIn("raw", payload["methods"][0]["verification"]["material_refs"][0]["detail"])
+        self.assertEqual(before, self.snapshot(study))
+        self.assertFalse(raw_path.exists())
+
+    def test_collection_manifest_requires_non_empty_raw_receipt(self):
+        manifest = self.make_collection()
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+        external_raw = self.root / "external-collection.jsonl"
+        external_raw.write_bytes(Path(document["raw_file"]).read_bytes())
+        document["raw_file"] = str(external_raw)
+        manifest.write_text(json.dumps(document), encoding="utf-8")
+        study_before = self.snapshot(manifest.parents[2])
+        raw_before = external_raw.read_bytes()
+        payload = self.assess_execution("desk-secondary-research", manifest)
+        self.assertEqual("READY", payload["execution_readiness"])
+        receipt = payload["methods"][0]["verification"]["execution_receipts"][0]
+        self.assertEqual("collection_manifest", receipt["kind"])
+        self.assertEqual(1, receipt["observed_count"])
+        self.assertEqual(study_before, self.snapshot(manifest.parents[2]))
+        self.assertEqual(raw_before, external_raw.read_bytes())
+        empty = self.make_collection(records=0, name="empty-collection")
+        payload = self.assess_execution("desk-secondary-research", empty)
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def assess_collection_material(self, manifest):
+        study = manifest.parents[2]
+        normalized_path = study / "02-data/normalized.jsonl"
+        record = json.loads(normalized_path.read_text(encoding="utf-8").splitlines()[0])
+        return method_acceptance.assess(
+            "采集材料是否绑定原始记录", methods=["desk-secondary-research"], reason="fixture",
+            have=self.have_for("desk-secondary-research"),
+            material_refs=[("desk-secondary-research", str(study), record["record_id"])])
+
+    def test_collection_receipt_rejects_object_only_and_unrelated_run_raw_rows(self):
+        for name, raw in (
+                ("object-only", {}),
+                ("unrelated-run", {"collection_run_id": "other-run", "source_record_id": "raw-1",
+                                   "text": "Unrelated content"})):
+            with self.subTest(name=name):
+                manifest = self.make_collection(name=name)
+                document = json.loads(manifest.read_text(encoding="utf-8"))
+                Path(document["raw_file"]).write_text(json.dumps(raw) + "\n", encoding="utf-8")
+                payload = self.assess_execution("desk-secondary-research", manifest)
+                self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def test_collection_receipt_rejects_mismatched_manifest_run_identity(self):
+        manifest = self.make_collection(name="mismatched-manifest")
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+        document["run_id"] = "other-run"
+        manifest.write_text(json.dumps(document), encoding="utf-8")
+        payload = self.assess_execution("desk-secondary-research", manifest)
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def test_collection_observed_count_comes_from_qualifying_raw_rows(self):
+        manifest = self.make_collection(name="count-from-raw")
+        document = json.loads(manifest.read_text(encoding="utf-8"))
+        document["reached_records"] = 99
+        manifest.write_text(json.dumps(document), encoding="utf-8")
+        raw_path = Path(document["raw_file"])
+        valid = json.loads(raw_path.read_text(encoding="utf-8").splitlines()[0])
+        raw_path.write_text(json.dumps({}) + "\n" + json.dumps(valid) + "\n", encoding="utf-8")
+        payload = self.assess_execution("desk-secondary-research", manifest)
+        self.assertEqual("READY", payload["execution_readiness"])
+        receipt = payload["methods"][0]["verification"]["execution_receipts"][0]
+        self.assertEqual(1, receipt["observed_count"])
+
+    def test_collected_material_requires_selected_run_record_and_nonempty_contents(self):
+        for name, selected_text, raw in (
+                ("unrelated-raw-record", None,
+                 {"collection_run_id": "run-1", "source_record_id": "another", "text": "Other text"}),
+                ("empty-selected-text", "", None),
+                ("empty-raw-text", None,
+                 {"collection_run_id": "run-1", "source_record_id": "raw-1", "text": ""})):
+            with self.subTest(name=name):
+                manifest = self.make_collection(name=name)
+                study = manifest.parents[2]
+                if selected_text is not None:
+                    normalized_path = study / "02-data/normalized.jsonl"
+                    selected = json.loads(normalized_path.read_text(encoding="utf-8").splitlines()[0])
+                    selected["text"] = selected_text
+                    normalized_path.write_text(json.dumps(selected) + "\n", encoding="utf-8")
+                if raw is not None:
+                    document = json.loads(manifest.read_text(encoding="utf-8"))
+                    Path(document["raw_file"]).write_text(json.dumps(raw) + "\n", encoding="utf-8")
+                payload = self.assess_collection_material(manifest)
+                self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def test_imported_material_requires_matching_nonempty_raw_record(self):
+        for name, raw in (
+                ("object-only", {}),
+                ("unrelated-record", {"record_id": "R2", "text": "Other text"}),
+                ("empty-raw-text", {"record_id": "R1", "text": ""})):
+            with self.subTest(name=name):
+                study = self.make_import(record_id="R1", name="import-" + name)
+                evidence_path = study / "02-data/evidence.jsonl"
+                selected = json.loads(evidence_path.read_text(encoding="utf-8").splitlines()[0])
+                Path(selected["source_ref"]).write_text(json.dumps(raw) + "\n", encoding="utf-8")
+                before = self.snapshot(study)
+                payload = method_acceptance.assess(
+                    "导入材料是否绑定原始记录", methods=["discovery-interview"], reason="fixture",
+                    have=self.have_for("discovery-interview"),
+                    material_refs=[("discovery-interview", str(study), "R1")])
+                self.assertEqual("NOT_READY", payload["execution_readiness"])
+                self.assertEqual(before, self.snapshot(study))
+
+    def test_shallow_collection_manifest_path_is_not_ready_instead_of_raising(self):
+        document = {"collection_run_id": "run-1", "run_id": "run-1",
+                    "reached_records": 1, "raw_file": "/raw.jsonl"}
+        with mock.patch.object(Path, "read_text", return_value=json.dumps(document)):
+            result = method_acceptance._verify_collection("desk-secondary-research", Path("/manifest.json"))
+        self.assertEqual("UNCHECKED", result["status"])
+
+    def test_all_local_runtime_receipts_are_nonempty_read_only_and_sanitized(self):
+        cases = [
+            ("survey-ua", self.make_survey()),
+            ("ab-test", self.make_landing()),
+            ("prototype-usability", self.make_prototype()),
+            ("diary-study", self.make_diary()),
+        ]
+        for method_id, run_dir in cases:
+            with self.subTest(method_id=method_id):
+                before = self.snapshot(run_dir)
+                payload = self.assess_execution(method_id, run_dir)
+                self.assertEqual("PASS", payload["structural_validity"])
+                self.assertEqual("READY", payload["execution_readiness"])
+                receipt = payload["methods"][0]["verification"]["execution_receipts"][0]
+                self.assertEqual("PASS", receipt["status"])
+                self.assertEqual(1, receipt["observed_count"])
+                self.assertEqual(before, self.snapshot(run_dir))
+                serialized = json.dumps(payload, ensure_ascii=False)
+                self.assertNotIn("Observed answer", serialized)
+                self.assertNotIn("Observed diary event", serialized)
+                self.assertNotIn('"p1"', serialized)
+
+    def test_runtime_verification_explicitly_closes_read_only_sqlite_connections(self):
+        survey = self.make_survey()
+        connections = []
+        real_connect = sqlite3.connect
+
+        class TrackingConnection(sqlite3.Connection):
+            closed = False
+
+            def close(self):
+                self.closed = True
+                super().close()
+
+        def tracked_connect(*args, **kwargs):
+            kwargs["factory"] = TrackingConnection
+            connection = real_connect(*args, **kwargs)
+            connections.append(connection)
+            return connection
+
+        with mock.patch.object(method_acceptance.sqlite3, "connect", side_effect=tracked_connect):
+            payload = self.assess_execution("survey-ua", survey)
+        self.assertEqual("READY", payload["execution_readiness"])
+        self.assertTrue(connections)
+        self.assertTrue(all(connection.closed for connection in connections))
+
+    def test_empty_runtime_receipts_do_not_make_methods_ready(self):
+        cases = [
+            ("survey-ua", self.make_survey(responses=0, name="empty-survey")),
+            ("ab-test", self.make_landing(exposures=0, name="empty-landing")),
+            ("prototype-usability", self.make_prototype(observations=0, name="empty-prototype")),
+            ("diary-study", self.make_diary(entries=0, name="empty-diary")),
+        ]
+        for method_id, run_dir in cases:
+            with self.subTest(method_id=method_id):
+                before = self.snapshot(run_dir)
+                payload = self.assess_execution(method_id, run_dir)
+                self.assertEqual("PASS", payload["structural_validity"])
+                self.assertEqual("NOT_READY", payload["execution_readiness"])
+                self.assertEqual(before, self.snapshot(run_dir))
+
+    def test_runtime_receipt_cannot_be_bound_to_another_method(self):
+        survey = self.make_survey()
+        payload = self.assess_execution("diary-study", survey)
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+        receipt = payload["methods"][0]["verification"]["execution_receipts"][0]
+        self.assertEqual("UNCHECKED", receipt["status"])
+        self.assertIn("bound", receipt["detail"])
+
+    def test_multiple_methods_require_distinct_verified_artifacts(self):
+        shared = self.make_survey(name="shared-survey")
+        methods = ["survey-ua", "concept-test"]
+        have = self.have_for("survey-ua") + self.have_for("concept-test")
+        payload = method_acceptance.assess(
+            "两个方法是否分别执行", methods=methods, reason="distinct execution", have=have,
+            execution_receipts=[("survey-ua", str(shared)), ("concept-test", str(shared))])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+        for row in payload["methods"]:
+            self.assertIn("distinct", row["verification"]["execution_receipts"][0]["detail"])
+        second = self.make_survey(name="second-survey")
+        payload = method_acceptance.assess(
+            "两个方法是否分别执行", methods=methods, reason="distinct execution", have=have,
+            execution_receipts=[("survey-ua", str(shared)), ("concept-test", str(second))])
+        self.assertEqual("READY", payload["execution_readiness"])
+
+    def test_receipt_does_not_replace_have_declarations(self):
+        survey = self.make_survey()
+        payload = self.assess_execution("survey-ua", survey, have=[])
+        self.assertEqual("UNCHECKED", payload["structural_validity"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def test_verified_high_impact_method_keeps_review_and_host_boundaries(self):
+        survey = self.make_survey()
+        payload = self.assess_execution("survey-ua", survey, decision_impact="high")
+        self.assertEqual("READY", payload["execution_readiness"])
+        self.assertEqual("HOST_JUDGED", payload["semantic_fit"])
+        self.assertEqual("PENDING", payload["independent_review"])
+
+    def test_malformed_paths_and_refs_are_not_ready_without_mutating_inputs(self):
+        malformed = self.root / "malformed.json"
+        malformed.write_text("{not-json", encoding="utf-8")
+        payload = self.assess_execution("survey-ua", malformed)
+        self.assertEqual("PASS", payload["structural_validity"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+        self.assertEqual("{not-json", malformed.read_text(encoding="utf-8"))
+        for refs in (
+                {"material_refs": [("survey-ua", "only-two-fields")]},
+                {"execution_receipts": ["ab"]}):
+            with self.subTest(refs=refs), self.assertRaises(ValueError):
+                method_acceptance.assess(
+                    "bad ref", methods=["survey-ua"], reason="fixture",
+                    have=self.have_for("survey-ua"), **refs)
+
+    def test_cli_accepts_repeatable_material_and_execution_references(self):
+        study = self.make_import()
+        survey = self.make_survey()
+        command = [
+            sys.executable, str(ROOT / "skills/askovo/scripts/askovo.py"), "method-check",
+            "两个方法是否都有观察", "--method", "discovery-interview", "--method", "survey-ua",
+            "--reason", "one imported material and one local run", "--have", "participants_or_responses",
+            "--material-ref", "discovery-interview", str(study), "R1",
+            "--execution-receipt", "survey-ua", str(survey), "--json",
+        ]
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        payload = json.loads(result.stdout)
+        self.assertEqual("PASS", payload["structural_validity"])
+        self.assertEqual("READY", payload["execution_readiness"])
 
 
 if __name__ == "__main__":

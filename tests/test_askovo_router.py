@@ -333,9 +333,9 @@ class CollectionAndAnalysisTests(unittest.TestCase):
         self.assertEqual(0, delivered.returncode, delivered.stderr)
         memo = (self.target / "06-report/memo.md").read_text(encoding="utf-8")
         # A-1 收敛后：采集库记录（未评级）不得渲染为支撑证据，只作采集概况披露
-        support = memo.split("## 支撑证据", 1)[1].split("## 反证", 1)[0]
+        support = memo.split("## 依据清单", 1)[1].split("## 反面信号", 1)[0]
         self.assertNotIn("reddit:r1", support)
-        self.assertIn("采集未评级记录数：3（采集 ≠ 证据，不计入依据）", memo)
+        self.assertIn("已采集但未复核的记录：3（采集不等于依据）", memo)
         self.assertIn("草稿", memo)
 
     def test_same_fixture_id_on_two_platforms_does_not_collide(self) -> None:

@@ -443,10 +443,10 @@ class ProductReasoningTests(unittest.TestCase):
         delivered = run_cli("deliver", str(self.target), "--kind", "prd")
         self.assertEqual(0, delivered.returncode, delivered.stdout + delivered.stderr)
         prd = (self.target / "06-report/prd.md").read_text(encoding="utf-8")
-        self.assertIn("## 1. 产品与商业推理主链", prd)
+        self.assertIn("## 1. 产品与商业判断", prd)
         self.assertIn("PR01", prd)
-        self.assertIn("产品非目标", prd)
-        self.assertIn("产品验收", prd)
+        self.assertIn("明确不做", prd)
+        self.assertIn("上线验收", prd)
         prd_positions = [prd.index(marker) for marker in markers]
         self.assertEqual(sorted(prd_positions), prd_positions)
 
@@ -462,7 +462,7 @@ class ProductReasoningTests(unittest.TestCase):
         self.assertIn("- [ ] Physical shutter（特性接受条件）", prd)
         self.assertIn("- [ ] Predeclared privacy rejection threshold（产品验收标准）", prd)
         self.assertIn(
-            "来源：`product-reasoning.json#chains/PR01/nodes`（只读投影，改验收先改主链）",
+            "来源：产品判断链（只读视图；改验收先改主判断）",
             prd,
         )
         self.assertIn("勾选完成不等于需求已验证、工程放行或发布就绪", prd)
@@ -576,12 +576,12 @@ class ProductReasoningTests(unittest.TestCase):
         text = package_path.read_text(encoding="utf-8")
         # 五个决策侧视图全部在场，且按固定顺序排列
         sections = (
-            "## 1. 机会地图（Opportunity Map）",
-            "## 2. 证据图（Evidence Graph）",
-            "## 3. 选项与权衡（Options & Trade-offs）",
-            "## 4. 决策备忘（Decision Memo）",
-            "## 5. 验证清单（Validation Backlog）",
-            "## 边界",
+            "## 1. 机会地图",
+            "## 2. 依据图",
+            "## 3. 选项与权衡",
+            "## 4. 决策备忘",
+            "## 5. 验证清单",
+            "## 证据边界",
         )
         for section in sections:
             self.assertIn(section, text)
@@ -591,9 +591,9 @@ class ProductReasoningTests(unittest.TestCase):
         # decided 主链进入决策备忘：优先级、三态分列、非证明读法
         self.assertIn("产品/商业选择记录", text)
         self.assertIn("Illustrative product team", text)
-        self.assertIn("交付 `unplanned`", text)
-        self.assertIn("结果 `observing`", text)
-        self.assertIn("因果 `not-claimed`", text)
+        self.assertIn("交付 未开始", text)
+        self.assertIn("结果 观察中", text)
+        self.assertIn("因果 不主张因果", text)
         self.assertIn("最便宜且能改变决策的下一验证", text)
         # 证据可回溯：包内引用的证据 id 必须存在于 evidence.jsonl
         evidence_ids = {
@@ -605,7 +605,7 @@ class ProductReasoningTests(unittest.TestCase):
         self.assertTrue(cited)
         self.assertTrue(cited <= evidence_ids, cited - evidence_ids)
         # 单链时选项节如实声明，不虚构多方案对比
-        self.assertIn("单一主链", text)
+        self.assertIn("单一判断链", text)
 
     def test_decision_package_compares_multiple_options_without_fake_score(self) -> None:
         data = valid_product_reasoning()
@@ -696,8 +696,7 @@ class ProductReasoningTests(unittest.TestCase):
         self.assertIn("来源构成：", text)
         self.assertIn("用途构成：", text)
         self.assertIn("**推理主线**", text)
-        self.assertIn("数据读出：", text)
-        for line in ("先做哪一段", "先卖给谁", "怎么收钱", "30 天内怎么验证", "明确不做", "结论强度"):
+        for line in ("判断", "先做哪一段", "先卖给谁", "怎么收钱", "30 天内怎么验证", "明确不做"):
             self.assertIn(line, text)
         for header in (
             "## 1. 方案导读",
@@ -712,9 +711,8 @@ class ProductReasoningTests(unittest.TestCase):
             "## 附录：研究方法档案",
         ):
             self.assertIn(header, text)
-        self.assertIn("数据基础：", text)
         self.assertIn("来自语料的声音", text)
-        self.assertIn("## 边界", text)
+        self.assertIn("## 证据边界", text)
         body = text[: text.index("## 附录")]
         for token in ("E2", "E4+", "E4-", "needs-validation", "hypothesis", "context_key"):
             self.assertNotIn(token, body)
@@ -740,15 +738,15 @@ class ProductReasoningTests(unittest.TestCase):
             "### 来源 × 用途",
             "## 4. 判断覆盖",
             "## 5. 集中度与重复",
-            "## 6. 反证",
+            "## 6. 反面信号",
             "## 7. 这份数据能回答什么",
-            "## 边界",
+            "## 证据边界",
         ):
             self.assertIn(header, text)
         self.assertIn("原始记录", text)
-        self.assertIn("编码证据", text)
+        self.assertIn("已登记依据", text)
         self.assertIn("进入判断", text)
-        self.assertIn("不证明总体比例", text)
+        self.assertIn("不推总体比例", text)
 
     def test_business_section_surfaces_money_evidence(self) -> None:
         ev_path = self.target / "02-data/evidence.jsonl"
@@ -806,20 +804,17 @@ class ProductReasoningTests(unittest.TestCase):
         self.assertEqual(0, delivered.returncode, delivered.stdout + delivered.stderr)
         text = (self.target / "06-report/plan.md").read_text(encoding="utf-8")
 
-        # Legend and per-chain roll-up in the reading guide.
-        self.assertIn("依据强度", text.split("## 1.")[0])
-        self.assertIn("● 已观察到（多个来源族观察；相关性未证明独立）", text)
-        self.assertIn("整体依据强度", text)
-        self.assertIn("| 环节 | 结论（一句话） | 依据强度 | 数据基础 |", text)
+        # The legend lives in the method archive, not the business body.
+        self.assertIn("依据强度规则", text[text.index("## 附录"):])
+        self.assertIn("| 环节 | 结论（一句话） |", text)
+        self.assertNotIn("整体依据强度", text)
 
         # Per-node statement prefixes cover all three tiers.
-        self.assertIn("**○ 假设（待验证）｜", text)
-        self.assertIn("**◐ 有线索｜", text)
-        self.assertIn("**● 已观察到｜", text)
-        self.assertIn("依据强度：● 已观察到 —— 多个来源族观察", text)
+        self.assertIn("**仍是假设｜", text)
+        self.assertIn("**有线索｜", text)
+        self.assertIn("**已观察到｜", text)
         self.assertIn("相关性未证明独立", text)
         self.assertNotIn("多来源独立观察", text)
-        self.assertIn("依据强度：◐ 有线索 —— 单案例或口头线索", text)
 
         # Engine levels stay in the method archive; source-family independence
         # boundaries remain visible because they are required claim semantics.
@@ -874,7 +869,7 @@ class ProductReasoningTests(unittest.TestCase):
         self.assertIn("产品推理报告", product_text)
         self.assertIn("PR01", product_text)
         self.assertIn("调研报告", research_text)
-        self.assertIn("产品与商业推理主链", research_text)
+        self.assertIn("产品与商业判断", research_text)
         self.assertNotEqual(product_text, research_text)
 
     def test_business_node_cannot_be_validated_without_commercial_evidence(self) -> None:

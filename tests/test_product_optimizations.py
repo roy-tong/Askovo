@@ -87,7 +87,7 @@ class OptimizationRegressionTests(unittest.TestCase):
         self.assertNotIn("- 建议（做/不做/调整哪个节点", text)
         self.assertIn("没有任何链达到 `decided`", text)
         self.assertIn("Second priority rationale", text)
-        self.assertIn("**替代解释**", text)
+        self.assertIn("| 链路 | 替代解释与反面信号 | 缺口 | 下一步 / 失败线 |", text)
         self.assertNotIn("- 缺口（按推理节点和推导关系列）", text)
 
     def test_analyze_uses_text_excerpt_and_derives_claim_type(self) -> None:
@@ -180,7 +180,7 @@ class OptimizationRegressionTests(unittest.TestCase):
         self.assertIn("### 结论 · PR02", plan)
         report = (self.study / "06-report/report.md").read_text(encoding="utf-8")
         self.assertIn("没有任何链达到 `decided`", report)
-        self.assertIn("**替代解释**", report)
+        self.assertIn("| 链路 | 替代解释与反面信号 | 缺口 | 下一步 / 失败线 |", report)
 
     def test_economics_projection_keeps_boundary(self) -> None:
         result = run_cli("economics", str(self.study))
