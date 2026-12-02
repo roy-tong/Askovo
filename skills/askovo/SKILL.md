@@ -49,6 +49,9 @@ askovo "<business research request>"           # bare shorthand = do
 askovo do "<business request>"                 # route + seven-node chain scaffold
 askovo chain <study>                           # render product + business reasoning
 askovo route "<request>" --json                # route + industry/role recommendation
+askovo method-check "<request>" --method survey-ua --reason "…" --have participants_or_responses  # structure only: NOT_READY
+askovo method-check "<request>" --method survey-ua --reason "…" --have participants_or_responses --execution-receipt survey-ua <run-dir>  # read-only observed execution
+askovo method-check "<request>" --method discovery-interview --reason "…" --have participants_or_responses --material-ref discovery-interview <study> <record-id>
 askovo roles list --json                       # 80 role families / 10 lifecycles / 11 industries
 askovo roles show R52 --industry ai_native     # duties + KPI + SOP + outputs + boundaries
 askovo roles recommend "<goal>" --stage concept --task design  # task-sized team + output contract
@@ -94,6 +97,8 @@ askovo boundary <study> --requirements <req.md> --output <ai-doc.md>  # F2: Adde
 askovo cost <study> log --task <t> --minutes <n> [--baseline-minutes <n>]  # F4: manual verification minutes
 askovo deliver <study> --kind signoff            # F3: stakeholder sign-off one-pager
 ```
+
+**Method readiness**: `--have` is a structural declaration, not observed execution. `execution_readiness=READY` requires structural PASS and a distinct, non-empty, method-bound `--material-ref` or `--execution-receipt` for every proposed method. Material references verify existing imported/collected records and raw bytes; execution receipts verify collection manifests or survey/landing/prototype/diary run directories. Checks are read-only, never rerun external collection or promote evidence, and return sanitized per-method counts/diagnostics. `semantic_fit=HOST_JUDGED`; high-impact independent review remains separately `PENDING`. MCP `askovo_method_check` wraps the same CLI implementation.
 
 `askovo do` detects product domain, lifecycle stage, intent and risk, then selects the method pack, and records the method choice with the runner-up and the reason ([references/method-selection.md](references/method-selection.md)). If the domain is ambiguous, ask once: software / hardware / consumer / automotive / mobile. If the request is high-risk (road test, ingestion, skin contact, minors, sensitive data, production logs, destructive test), stop at S0 and require an explicit human acknowledgement; never add `--ack-risk` on the user's behalf.
 

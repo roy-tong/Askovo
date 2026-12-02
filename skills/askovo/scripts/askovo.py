@@ -6458,7 +6458,13 @@ def build_parser() -> argparse.ArgumentParser:
     method_check_parser.add_argument("--reason", default="",
                                      help="why these methods instead of the question-shape default")
     method_check_parser.add_argument("--have", action="append", default=[], metavar="ITEM",
-                                     help="inputs/clearances the caller claims to have（可重复）")
+                                     help="inputs/clearances the caller claims to have（声明；可重复）")
+    method_check_parser.add_argument("--material-ref", action="append", default=[], nargs=3,
+                                     metavar=("METHOD_ID", "STUDY_DIR", "RECORD_ID"),
+                                     help="verify an existing method-bound imported/collected record read-only（可重复）")
+    method_check_parser.add_argument("--execution-receipt", action="append", default=[], nargs=2,
+                                     metavar=("METHOD_ID", "PATH"),
+                                     help="verify a collection manifest or local run directory read-only（可重复）")
     method_check_parser.add_argument("--claim", action="append", default=[],
                                      choices=sure_engine.CLAIM_TYPES,
                                      help="claim the selection is meant to support（可重复）")

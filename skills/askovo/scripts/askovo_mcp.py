@@ -723,6 +723,43 @@ def _build_methods(arguments: dict[str, Any]) -> argparse.Namespace:
     )
 
 
+def _string_array(arguments: dict[str, Any], field: str) -> list[str]:
+    value = arguments.get(field, [])
+    if not isinstance(value, list):
+        raise ValueError(f"{field} must be an array of non-empty strings")
+    return [_string(item, field) for item in value]
+
+
+def _reference_objects(arguments: dict[str, Any], field: str, keys: tuple[str, ...]) -> list[tuple[str, ...]]:
+    value = arguments.get(field, [])
+    if not isinstance(value, list):
+        raise ValueError(f"{field} must be an array of objects")
+    rows = []
+    for item in value:
+        if not isinstance(item, dict):
+            raise ValueError(f"{field} entries must be objects")
+        rows.append(tuple(_string(item.get(key), f"{field}.{key}") for key in keys))
+    return rows
+
+
+def _build_method_check(arguments: dict[str, Any]) -> argparse.Namespace:
+    return _namespace(
+        question=_optional_string(arguments, "question") or "",
+        method=_string_array(arguments, "method"),
+        reason=_optional_string(arguments, "reason") or "",
+        have=_string_array(arguments, "have"),
+        claim=_string_array(arguments, "claim"),
+        alternate=_string_array(arguments, "alternate"),
+        domain=_optional_string(arguments, "domain") or "",
+        stage=_optional_string(arguments, "stage") or "",
+        decision_impact=_optional_string(arguments, "decision_impact") or "routine",
+        material_ref=_reference_objects(
+            arguments, "material_ref", ("method_id", "study_dir", "record_id")),
+        execution_receipt=_reference_objects(arguments, "execution_receipt", ("method_id", "path")),
+        json=True,
+    )
+
+
 def _build_domains(arguments: dict[str, Any]) -> argparse.Namespace:
     return _namespace(json=True)
 
@@ -1320,6 +1357,48 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "askovo_method_check",
+        "description": (
+            "Check a host-proposed method selection through the CLI implementation. `have` is only "
+            "a structural declaration; READY additionally requires a distinct, non-empty, method-bound "
+            "material reference or execution receipt for every method. Verification is read-only and "
+            "never collects externally, promotes evidence, or replaces host/independent review."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string"},
+                "method": {"type": "array", "items": {"type": "string"}},
+                "reason": {"type": "string"},
+                "have": {"type": "array", "items": {"type": "string"}},
+                "claim": {"type": "array", "items": {"type": "string"}},
+                "alternate": {"type": "array", "items": {"type": "string"}},
+                "domain": {"enum": ["software", "hardware", "consumer", "automotive", "mobile"]},
+                "stage": {"enum": ["discovery", "concept", "prototype", "validation", "pricing", "prelaunch", "postlaunch", "audit"]},
+                "decision_impact": {"enum": ["routine", "high"], "default": "routine"},
+                "material_ref": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "method_id": {"type": "string"}, "study_dir": {"type": "string"},
+                            "record_id": {"type": "string"},
+                        },
+                        "required": ["method_id", "study_dir", "record_id"],
+                    },
+                },
+                "execution_receipt": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"method_id": {"type": "string"}, "path": {"type": "string"}},
+                        "required": ["method_id", "path"],
+                    },
+                },
+            },
+        },
+    },
+    {
         "name": "askovo_domains",
         "description": "List the five product research packs and their stages.",
         "inputSchema": {"type": "object", "properties": {}},
@@ -1681,6 +1760,7 @@ TOOL_BUILDERS = {
     "askovo_observation": (_command_observation, _build_observation),
     "askovo_semantic": (_command_semantic, _build_semantic),
     "askovo_methods": (askovo_cli.sure_engine.cli_methods, _build_methods),
+    "askovo_method_check": (askovo_cli.method_acceptance.cli_method_check, _build_method_check),
     "askovo_domains": (askovo_cli.sure_engine.cli_domains, _build_domains),
     "askovo_queue_add": (askovo_cli.sure_engine.cli_queue_add, _build_queue_add),
     "askovo_queue_run": (askovo_cli.command_queue_run, _build_queue_run),

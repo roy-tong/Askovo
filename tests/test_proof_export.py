@@ -177,6 +177,13 @@ class ProofExportTests(unittest.TestCase):
         self.assertEqual("ovo_acceptance.model.validate_bundle", shared["validator"])
         self.assertTrue(shared["ok"], shared)
         self.assertEqual(0, shared["errors"])
+        identity = shared["module"]
+        self.assertEqual("ovo_acceptance.model", identity["module"])
+        loaded_path = Path(identity["path"])
+        self.assertEqual(str(loaded_path.resolve()), identity["path"])
+        self.assertEqual("model.py", loaded_path.name)
+        self.assertEqual("sha256:" + hashlib.sha256(loaded_path.read_bytes()).hexdigest(),
+                         identity["source_sha256"])
 
 
 if __name__ == "__main__":

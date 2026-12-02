@@ -40,7 +40,7 @@ askovo --help
 | `lexicon <study>` | 未命名体验模式：词表产出与充分性检查 | 0/1/2 |
 | `init <study_dir>` | 从模板创建研究工作区（`do` 之外的支撑入口） | 0/2 |
 | `methods` | 按领域与阶段列方法 | 0/2 |
-| `method-check` | 校验宿主提交的方法选择：id 是否存在、阶段/领域、理由、所需输入与清关、主张边界（语义最合适性始终 UNCHECKED） | 0/1/2 |
+| `method-check` | 校验宿主提交的方法选择与已有材料/执行回执；`--have` 仅是声明，语义判断为 HOST_JUDGED，独立复核另列 | 0/1/2 |
 | `domains` | 列五个研究包 | 0 |
 | `catalog` | 列方法目录 | 0 |
 | `connectors` | 列开源连接器评审决策（含 blocked 及原因） | 0/2 |
@@ -88,6 +88,21 @@ askovo route "座舱语音接管" --domain automotive --stage validation
 输出：`product_reasoning`（七节点、当前阶段焦点、主链产物），以及 domain、stage、intent、risk_flags、safety_gate、recommended_methods、alternatives、decisions、deliverables、platform_preview、next_commands；另含 `industry_context` 与 `role_recommendation`。行业识别受已路由基础域约束，冲突与候选会显式保留。主链先展示，岗位、方法与平台是支撑层。
 
 `method_selection` 说明方法是怎么选出来的，宿主 Agent 可以直接据此复核：常见业务问句先按形态归类（`churn-and-funnel`、`competitor-change`、`voice-of-customer`、`feature-priority`、`willingness-to-pay`、`market-opportunity`），再取该形态的方法，`method_choice_basis` 记录依据（`explicit` / `question_shape` / `question_shape_over_stage_default` / `stage_default` / `default`）。阶段默认方法只是默认值：被问句形态替换时进 `deferred_method_ids`，不静默丢弃；显式 `--methods` 仍然优先。`scope_note` 明说七节点链只在「做什么、值不值得做」时才是默认路径——「为什么激活率下降」「竞品最近加了什么功能」这类问题应由自己的方法与交付物回答（见 `skills/askovo/references/method-selection.md`）。
+
+## method-check
+
+```bash
+askovo method-check "是否已执行调查" --method survey-ua --reason "核验已有本地运行" \
+  --have participants_or_responses --execution-receipt survey-ua ./survey-run --json
+askovo method-check "是否已有访谈材料" --method discovery-interview --reason "核验导入记录" \
+  --have participants_or_responses --material-ref discovery-interview ./study R01 --json
+```
+
+- `--have` 只声明输入/清关，最多让结构判定通过；没有已观察材料或执行时，`execution_readiness=NOT_READY`。
+- `--material-ref METHOD_ID STUDY_DIR RECORD_ID` 可重复：只读检查方法绑定的导入记录及非空 raw bytes，或采集记录及其 manifest。
+- `--execution-receipt METHOD_ID PATH` 可重复：只读检查非空 collection manifest + raw JSONL，或 survey / landing / prototype / diary 运行目录。每个提交方法必须有独立、非空、方法绑定的材料或回执；缺失、空运行、格式错误、跨方法绑定/复用都不能得到 `READY`。
+- 核验不重跑外部采集、不访问网络、不写源/证据/运行目录、不提升证据等级。`semantic_fit=HOST_JUDGED`；高影响决策的 `independent_review=PENDING` 与结构、执行状态分开。
+- MCP 工具 `askovo_method_check` 使用同名数组参数 `method` / `have` / `claim` / `alternate`，`material_ref` 项为 `{method_id, study_dir, record_id}`，`execution_receipt` 项为 `{method_id, path}`，并调用同一个 CLI 实现。
 
 ## mode
 
