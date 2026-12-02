@@ -27,6 +27,8 @@ Every line in `02-data/evidence.jsonl` must contain these fields:
 | `evidence_level` | `E0`, `E1`, `E2`, `E3`, `E4+`, `E4-`, or `E5`. |
 | `evidence_basis` | Short explanation of what was directly observed. |
 | `corpus_role` | `direct_solution`, `open_scene`, `substitute_rejector`, `post_purchase_support`, or `control`. |
+| `observation_unit` | Unit of observation; defaults to `source_family`. Leads, evaluation sessions, and user discussions are separate units. |
+| `demand_facing` | Whether the unit can support demand evidence. Leads and evaluation sessions default to false. |
 | `source_family` | Forum, interview, support, ecommerce, telemetry, etc. |
 | `source_ref` | URL or privacy-safe local/source record reference. |
 | `normalized_text_hash` | Stable exact/near-duplicate key. |
