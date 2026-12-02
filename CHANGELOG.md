@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.29.1 — 2026-12-03
+
+### Fixed
+
+- Imported corpora now keep observation units separate. `askovo import` records `observation_unit` and `demand_facing` (leads, evaluation sessions, benchmarks and similar units default to non-demand); `askovo signals` and `askovo analyze` emit a `corpus_reconciliation` block with `merge_allowed=false` / `decision=keep_separate` and per-unit demand counts instead of silently summing every record into demand evidence.
+- `askovo import` accepts `--observation-unit`, `--demand-facing` and `--no-demand-facing` for explicit override.
+
+### Verification
+
+- 1221 offline tests pass; the A-S08/A-S06 history-regression cases pass 9/9 and 13/13 checks.
+
 ## 2.29.0 — 2026-12-01
 
 ### Added

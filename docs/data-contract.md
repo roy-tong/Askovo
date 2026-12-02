@@ -180,6 +180,8 @@ business 使用 `market_definition`、`geographies`、`time_window`、`included_
 | `evidence_level` | `E0`–`E5`（含 `E4+` / `E4-`） |
 | `evidence_basis` | 为什么是这个等级 |
 | `corpus_role` | 五类证据角色之一 |
+| `observation_unit` | 观察单元；默认取 `source_family`。leads、评测会话、用户讨论分别记账 |
+| `demand_facing` | 该单元能否作为需求证据；leads/评测会话默认 false |
 | `source_family` | 来源族（必须出现在 source-plan） |
 | `source_ref` | 来源引用 |
 | `normalized_text_hash` | `sha256:...`，用于去重 |
