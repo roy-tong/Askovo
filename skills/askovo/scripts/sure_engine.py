@@ -2294,6 +2294,93 @@ def _raw_author(raw: dict[str, Any]) -> str:
     return _first_nonempty(raw, ("author", "author_name", "username", "handle", "user"))
 
 
+# 观察单元：leads、评测会话、用户讨论回答的是不同问题，记录数可以分别报，
+# 但不能相加成一个“样本总数”，更不能互相充当需求证据。这里只给出默认分类，
+# 具名导入仍可用 --observation-unit / --demand-facing 覆盖。
+NON_DEMAND_OBSERVATION_UNITS = frozenset({
+    "lead", "leads", "crm", "sales", "prospect", "prospects",
+    "evaluation", "eval", "benchmark", "qa", "test", "tests",
+    "telemetry", "ops", "operation", "operations",
+})
+
+
+def _boolish(value: Any) -> bool | None:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "y", "是", "需求", "demand", "demand_facing"}:
+        return True
+    if text in {"0", "false", "no", "n", "否", "非需求", "not_demand"}:
+        return False
+    return None
+
+
+def observation_unit_of(record: dict[str, Any]) -> str:
+    unit = str(record.get("observation_unit") or record.get("source_family") or "").strip().lower()
+    return unit or "unknown"
+
+
+def observation_unit_demand_facing(record: dict[str, Any]) -> bool:
+    explicit = _boolish(record.get("demand_facing"))
+    if explicit is not None:
+        return explicit
+    return observation_unit_of(record) not in NON_DEMAND_OBSERVATION_UNITS
+
+
+def corpus_reconciliation(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Keep observation units separate instead of summing them into one sample.
+
+    This is a reporting contract, not a demand verdict: even one demand-facing
+    unit still does not turn its record count into users, prevalence or demand
+    strength. It exists so a mixed corpus cannot silently report a single total.
+    """
+    units: dict[str, dict[str, Any]] = {}
+    for record in records:
+        unit = observation_unit_of(record)
+        row = units.setdefault(unit, {
+            "records": 0,
+            "demand_facing": True,
+            "evidence_levels": {},
+            "source_families": [],
+        })
+        row["records"] += 1
+        row["demand_facing"] = row["demand_facing"] and observation_unit_demand_facing(record)
+        level = str(record.get("evidence_level") or "unknown")
+        row["evidence_levels"][level] = row["evidence_levels"].get(level, 0) + 1
+        family = str(record.get("source_family") or "").strip()
+        if family and family not in row["source_families"]:
+            row["source_families"].append(family)
+    for row in units.values():
+        row["evidence_levels"] = dict(sorted(row["evidence_levels"].items()))
+        row["source_families"] = sorted(row["source_families"])
+    demand_units = sorted(unit for unit, row in units.items() if row["demand_facing"])
+    non_demand = sorted(unit for unit, row in units.items() if not row["demand_facing"])
+    merge_allowed = len(units) <= 1
+    if not units:
+        decision, reason = "no_records", "没有可对账的记录"
+    elif merge_allowed:
+        decision = "single_unit"
+        reason = "只有一个观察单元；记录数仍不等于用户数、总体比例或需求强度"
+    else:
+        decision = "keep_separate"
+        reason = "检测到多个观察单元；记录数不能相加成一个样本总数，需求证据按单元分别阅读"
+    return {
+        "observation_units": dict(sorted(units.items())),
+        "unit_count": len(units),
+        "merge_allowed": merge_allowed,
+        "decision": decision,
+        "reason": reason,
+        "demand_facing_units": demand_units,
+        "non_demand_units": non_demand,
+        "demand_evidence_by_unit": {unit: units[unit]["records"] for unit in demand_units},
+        "excluded_non_demand_records": sum(units[unit]["records"] for unit in non_demand),
+        "rule": "不同观察单元不能合并成一个样本总数；leads、评测会话与用户讨论分别记账，"
+                "不互相替代需求证据。",
+    }
+
+
 def _normalize_record(raw: dict[str, Any], index: int, defaults: dict[str, str],
                       level_cap: str | None = None) -> dict[str, Any]:
     text = _raw_text(raw)
@@ -2327,6 +2414,14 @@ def _normalize_record(raw: dict[str, Any], index: int, defaults: dict[str, str],
             level_basis += ("; transaction structure incomplete: missing "
                             f"{', '.join(missing)}; {level} held at E2")
             level = "E2"
+    source_family = _first_nonempty(raw, ("source_family", "source", "来源")) or defaults["source_family"]
+    unit = (_first_nonempty(raw, ("observation_unit", "观察单元"))
+            or str(defaults.get("observation_unit") or source_family)).strip()
+    demand = _boolish(raw.get("demand_facing"))
+    if demand is None:
+        demand = _boolish(defaults.get("demand_facing"))
+    if demand is None:
+        demand = unit.lower() not in NON_DEMAND_OBSERVATION_UNITS
     record = {
         "record_id": record_id,
         "context_key": str(raw.get("context_key") or defaults.get("context_key") or ""),
@@ -2343,7 +2438,9 @@ def _normalize_record(raw: dict[str, Any], index: int, defaults: dict[str, str],
         "level_basis": level_basis,
         "evidence_basis": str(raw.get("evidence_basis") or "imported; grade before use"),
         "corpus_role": str(raw.get("corpus_role") or defaults.get("corpus_role") or "open_scene"),
-        "source_family": _first_nonempty(raw, ("source_family", "source", "来源")) or defaults["source_family"],
+        "observation_unit": unit,
+        "demand_facing": demand,
+        "source_family": source_family,
         "source_ref": str(raw.get("source_ref") or defaults["source_ref"]),
         "source_url": _raw_source_url(raw),
         "author_hash": str(raw.get("author_hash") or _hash_author(_raw_author(raw))),
@@ -2487,6 +2584,8 @@ def import_material(
     evidence_level: str = "E1",
     corpus_role: str = "open_scene",
     context_key: str = "",
+    observation_unit: str = "",
+    demand_facing: bool | None = None,
 ) -> dict[str, Any]:
     study_dir = study_dir.resolve()
     study = load_json(study_dir / "study.json")
@@ -2529,6 +2628,10 @@ def import_material(
     stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
     raw_copy = raw_dir / f"{stamp}-{file_path.name}"
     shutil.copy2(file_path, raw_copy)
+    unit = str(observation_unit or source_family or "imported").strip()
+    resolved_demand = demand_facing
+    if resolved_demand is None:
+        resolved_demand = unit.lower() not in NON_DEMAND_OBSERVATION_UNITS
     defaults = {
         "source_family": source_family,
         "source_ref": str(raw_copy),
@@ -2539,6 +2642,8 @@ def import_material(
         "evidence_level": level,
         "corpus_role": corpus_role,
         "context_key": context_key,
+        "observation_unit": unit,
+        "demand_facing": resolved_demand,
     }
     records: list[dict[str, Any]] = []
     suffix = file_path.suffix.lower()
@@ -2635,6 +2740,10 @@ def import_material(
             "requested_level": level,
             "evidence_form": evidence_form,
             "corpus_role": corpus_role,
+            "observation_unit": unit,
+            "demand_facing": resolved_demand,
+            "observation_unit_rule": "观察单元默认取 --source-family；leads/评测会话等"
+                                     "默认不是需求证据，可用 --demand-facing 显式覆盖",
             "level_cap": cap,
             "row_level_rule": "a row's evidence_level is capped by its evidence form and "
                               "the command's form; an unknown level rejects the file",
@@ -10113,6 +10222,7 @@ def analyze_study(study_dir: Path, question: str | None = None) -> dict[str, Any
         "topics": _analysis_topics(unique, stop),
         "mechanisms": _analysis_mechanisms(unique),
         "duplicates": _analysis_duplicates(unique),
+        "corpus_reconciliation": corpus_reconciliation(unique),
         "by_evidence_form": by_form,
         "by_month": dict(sorted(by_month.items())),
         "avg_text_length": round(sum(lengths) / len(lengths), 1) if lengths else 0,
@@ -10195,6 +10305,24 @@ def analyze_study(study_dir: Path, question: str | None = None) -> dict[str, Any
         lines.extend(["", "## 与问题的匹配片段", ""])
         for item in matches[:10]:
             lines.append(f"- `{item['record_id']}`（{item['platform']}）：{item['excerpt']}")
+    reconciliation = analysis["corpus_reconciliation"]
+    lines.extend(["", "## 观察单元对账", ""])
+    for unit, row in reconciliation["observation_units"].items():
+        lines.append(
+            "- %s：%d 条（%s）" % (
+                unit, row["records"],
+                "需求证据单元" if row["demand_facing"] else "非需求单元，不计入需求证据"))
+    if reconciliation["merge_allowed"]:
+        lines.append("- 合并判定：single_unit；只有一个观察单元，但记录数仍不等于用户数或需求强度。")
+    else:
+        lines.append(
+            "- 合并判定：keep_separate；不同观察单元不能相加成一个样本总数，"
+            "需求证据按单元分别阅读。")
+        lines.append(
+            "- 非需求记录：%d 条；需求证据单元：%s。" % (
+                reconciliation["excluded_non_demand_records"],
+                "、".join(reconciliation["demand_facing_units"]) or "无"))
+    lines.append("> " + reconciliation["rule"])
     lines.extend(["", "## 分段（描述性）", ""])
     for dimension in ("platform", "claim_type", "corpus_role"):
         values = analysis["segments"].get(dimension) or []
@@ -11576,6 +11704,8 @@ def cli_import(args: Any) -> int:
             evidence_level=getattr(args, "evidence_level", "E1"),
             corpus_role=getattr(args, "corpus_role", "open_scene"),
             context_key=getattr(args, "context_key", ""),
+            observation_unit=getattr(args, "observation_unit", ""),
+            demand_facing=getattr(args, "demand_facing", None),
         )
     except ImportReviewError as exc:
         print(json.dumps({"status": "error", "reason": str(exc),

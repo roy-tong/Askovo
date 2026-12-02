@@ -5324,6 +5324,25 @@ def _compute_signals(root: Path, study: dict[str, Any] | None) -> dict[str, Any]
     commercial_records = sum(level_counts[level] for level in ("E4+", "E5"))
     counter_records = level_counts.get("E4-", 0)
 
+    reconciliation = sure_engine.corpus_reconciliation(records)
+    demand_by_unit: dict[str, dict[str, int]] = {}
+    for record in records:
+        if not sure_engine.observation_unit_demand_facing(record):
+            continue
+        unit = sure_engine.observation_unit_of(record)
+        row = demand_by_unit.setdefault(
+            unit, {"problem_E1_E2": 0, "solution_E3": 0,
+                   "commercial_E4p_E5": 0, "counter_E4m": 0})
+        level = str(record.get("evidence_level", "unknown"))
+        if level in ("E1", "E2"):
+            row["problem_E1_E2"] += 1
+        elif level == "E3":
+            row["solution_E3"] += 1
+        elif level in ("E4+", "E5"):
+            row["commercial_E4p_E5"] += 1
+        elif level == "E4-":
+            row["counter_E4m"] += 1
+
     gates = (study or {}).get("quality_gates", {})
     gate_report: dict[str, Any] = {}
     try:
@@ -5393,10 +5412,25 @@ def _compute_signals(root: Path, study: dict[str, Any] | None) -> dict[str, Any]
         },
         "chain_readiness": {
             "problem_E1_E2": problem_records,
+            "problem_E1_E2_scope": "raw_all_observation_units",
+            "problem_E1_E2_is_demand_evidence": bool(
+                reconciliation["merge_allowed"]
+                and reconciliation["excluded_non_demand_records"] == 0),
             "solution_E3": solution_records,
             "commercial_E4p_E5": commercial_records,
             "counter_E4m": counter_records,
+            "merge_allowed": reconciliation["merge_allowed"],
+            "demand_by_observation_unit": demand_by_unit,
+            "demand_note": (
+                "需求证据按观察单元分别阅读；只有单一观察单元时才给出 demand 合计。"
+                "leads 与评测会话默认不是需求证据。"
+            ),
+            "demand_problem_E1_E2": (
+                sum(row["problem_E1_E2"] for row in demand_by_unit.values())
+                if reconciliation["merge_allowed"] else None
+            ),
         },
+        "corpus_reconciliation": reconciliation,
         "gates": gate_report,
         "meaning": (
             "Deterministic corpus signals only. They do not extract scenes, quantify demand, "
@@ -7055,6 +7089,13 @@ def build_parser() -> argparse.ArgumentParser:
                                help="reviewed level for the imported material (capped by --evidence-form)")
     import_parser.add_argument("--corpus-role", default="open_scene")
     import_parser.add_argument("--context-key", default="")
+    import_parser.add_argument("--observation-unit", default="",
+                               help="观察单元；默认取 --source-family。不同单元不合并成样本总数")
+    demand_group = import_parser.add_mutually_exclusive_group()
+    demand_group.add_argument("--demand-facing", dest="demand_facing", action="store_true",
+                              default=None, help="该单元可作为需求证据（默认按来源族判断）")
+    demand_group.add_argument("--no-demand-facing", dest="demand_facing", action="store_false",
+                              help="该单元不是需求证据（如 leads、评测会话）")
     import_parser.set_defaults(func=sure_engine.cli_import)
 
     codebook_parser = subparsers.add_parser("codebook", help="scaffold a claim-type codebook")
