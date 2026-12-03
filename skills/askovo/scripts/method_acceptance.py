@@ -26,7 +26,9 @@ FAIL / UNCHECKED，并说明缺什么。
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import re
 import sqlite3
 import sys
 from contextlib import closing
@@ -37,6 +39,7 @@ from urllib.parse import quote
 import diary_study
 import landing_experiment
 import prototype_experiment
+import shared_capabilities
 import sure_engine
 import survey_experiment
 
@@ -256,8 +259,6 @@ def _import_raw_problem(record: Dict[str, Any], raw_path: Path) -> str:
         with raw_path.open(encoding="utf-8-sig", newline="") as handle:
             raw_records = list(csv.DictReader(handle))
     else:
-        if suffix in (".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"):
-            return ""
         raw_text = raw_path.read_text(encoding="utf-8", errors="ignore").strip()
         if not raw_text:
             return "imported raw source content is empty"
@@ -273,6 +274,81 @@ def _import_raw_problem(record: Dict[str, Any], raw_path: Path) -> str:
     if sure_engine._raw_text(matches[0]) != selected_text:
         return "imported raw source content differs from the selected record"
     return ""
+
+
+BINARY_SUFFIXES = (".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx")
+
+
+def _content_norm(value: Any) -> str:
+    return " ".join(str(value or "").split()).lower()
+
+
+def _binary_import_problem(record: Dict[str, Any], raw_path: Path) -> Tuple[str, Dict[str, Any]]:
+    """Verify a binary document by hash, parsed text and an optional locator.
+
+    File existence and non-zero bytes prove nothing about the quoted content.
+    Without an installed parser the result stays unverified instead of passing.
+    """
+    receipt: Dict[str, Any] = {"parser": "", "document_sha256": ""}
+    if not raw_path.is_file() or raw_path.stat().st_size <= 0:
+        return "imported record raw bytes are missing or empty", receipt
+    digest = "sha256:" + hashlib.sha256(raw_path.read_bytes()).hexdigest()
+    receipt["document_sha256"] = digest
+    recorded = str(record.get("source_sha256") or record.get("raw_sha256")
+                   or record.get("document_sha256") or "")
+    if recorded and recorded != digest:
+        return "imported raw source hash differs from the selected record", receipt
+    module = shared_capabilities.content_module("documents")
+    if module is None:
+        return "binary document parser is unavailable; content stays unverified", receipt
+    try:
+        document = module.parse(raw_path)
+    except Exception as exc:  # noqa: BLE001 - a parser failure is not a pass
+        return "binary document cannot be parsed; content stays unverified: %s" % str(exc)[:140], receipt
+    text = str(document.get("text") or "")
+    if not text.strip():
+        return "binary document parser returned no text; content stays unverified", receipt
+    receipt["parser"] = str(document.get("backend") or "")
+    tables = document.get("tables") or []
+    table_text = " ".join(" ".join(str(cell) for cell in row)
+                          for table in tables for row in (table or []))
+    haystack = _content_norm(text + " " + table_text)
+    selected = sure_engine._raw_text(record)
+    if not _content_norm(selected):
+        return "imported record text is empty", receipt
+    if _content_norm(selected) not in haystack:
+        return "imported raw source content differs from the parsed document", receipt
+    locator = record.get("source_locator") or record.get("locator") or {}
+    if not isinstance(locator, dict) or not locator:
+        return "", receipt
+    quote_text = str(locator.get("quote") or locator.get("text") or "").strip()
+    if quote_text and _content_norm(quote_text) not in haystack:
+        return "declared locator quote is absent from the parsed document", receipt
+    page = locator.get("page")
+    if page not in (None, ""):
+        pages = document.get("pages") or (document.get("metadata") or {}).get("pages")
+        if not isinstance(pages, list) or not pages:
+            return "declared page locator cannot be verified: parser does not expose page text", receipt
+        try:
+            page_text = pages[int(page) - 1]
+        except (ValueError, TypeError, IndexError):
+            return "declared page is outside the parsed document", receipt
+        if quote_text and _content_norm(quote_text) not in _content_norm(page_text):
+            return "declared quote is not on the declared page", receipt
+        receipt["page_verified"] = True
+    paragraph = locator.get("paragraph")
+    if paragraph not in (None, ""):
+        try:
+            index = int(paragraph)
+        except (ValueError, TypeError):
+            return "declared paragraph locator is not an integer", receipt
+        paragraphs = [row for row in re.split(r"\n\s*\n", text) if row.strip()]
+        if not 0 < index <= len(paragraphs):
+            return "declared paragraph is outside the parsed document", receipt
+        if quote_text and _content_norm(quote_text) not in _content_norm(paragraphs[index - 1]):
+            return "declared quote is not in the declared paragraph", receipt
+        receipt["paragraph_verified"] = True
+    return "", receipt
 
 
 def _verify_material(method_id: str, study_dir: str, record_id: str,
@@ -306,6 +382,15 @@ def _verify_material(method_id: str, study_dir: str, record_id: str,
             return _verification_result(method_id, "imported_record", "UNCHECKED",
                                         "material record method_id does not match %s" % method_id, **base)
         raw_path = _raw_path(record.get("source_ref"), root)
+        if raw_path.suffix.lower() in BINARY_SUFFIXES:
+            problem, extra = _binary_import_problem(record, raw_path)
+            if problem:
+                return _verification_result(method_id, "imported_record", "UNCHECKED",
+                                            problem, **base, **extra)
+            return _verification_result(
+                method_id, "imported_record", "PASS",
+                "binary document hash and parsed content verified",
+                observed_count=1, **base, **extra)
         raw_problem = _import_raw_problem(record, raw_path)
         if raw_problem:
             return _verification_result(method_id, "imported_record", "UNCHECKED",
@@ -473,6 +558,8 @@ def _judge_method(method_id: str, catalog: Dict[str, Dict[str, Any]], *,
         "status": _aggregate(structural_checks),
         "checks": checks,
         "required": required,
+        "missing_inputs": missing_inputs,
+        "missing_clearances": missing_clearances,
         "conclusion_boundary": list(method.get("does_not_support") or []),
     }
 
@@ -481,14 +568,114 @@ def _empty_verification(detail: str = "no method-bound non-empty material or exe
     return {"status": "UNCHECKED", "detail": detail, "material_refs": [], "execution_receipts": []}
 
 
+def _sufficiency_requirement(method: Dict[str, Any],
+                             override: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Only a declared threshold can make evidence sufficient; never infer one."""
+    for source, label in ((override, "caller_declared"),
+                          (method.get("evidence_sufficiency"), "catalog_declared")):
+        if not isinstance(source, dict):
+            continue
+        value = source.get("min_observed_units")
+        if value in (None, ""):
+            continue
+        try:
+            minimum = int(value)
+        except (TypeError, ValueError):
+            continue
+        if minimum <= 0:
+            continue
+        return {"min_observed_units": minimum,
+                "basis": str(source.get("basis") or label)}
+    return None
+
+
+def _observed_units(verification: Dict[str, Any]) -> int:
+    return sum(int(item.get("observed_count") or 0)
+               for item in (verification.get("material_refs") or [])
+               + (verification.get("execution_receipts") or [])
+               if item.get("status") == "PASS")
+
+
+def _method_stages(row: Dict[str, Any], method: Dict[str, Any],
+                   requirement: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    verification = row.get("verification") or _empty_verification()
+    structural = row.get("status") or "UNCHECKED"
+    missing_inputs = list(row.get("missing_inputs") or [])
+    missing_clearances = list(row.get("missing_clearances") or [])
+    if structural == "FAIL":
+        ready_status = "FAIL"
+        ready_detail = "方法的确定性判定未通过；先修正方法、阶段、领域或主张"
+    elif missing_inputs or missing_clearances:
+        ready_status = "UNCHECKED"
+        ready_detail = "缺证据输入或清关项：%s" % "、".join(missing_inputs + missing_clearances)
+    else:
+        ready_status = "PASS"
+        ready_detail = "结构、输入与清关声明均已具备；这是启动条件，不等于已经执行"
+    observed_units = _observed_units(verification)
+    observed_status = verification.get("status") or "UNCHECKED"
+    if observed_status != "PASS":
+        sufficient_status = "UNCHECKED"
+        sufficient_detail = "尚未观察到通过核验的材料或执行回执"
+    elif not requirement:
+        sufficient_status = "UNCHECKED"
+        sufficient_detail = "没有声明该研究问题的材料充分性门槛；一条记录只能算已观察，不能算充分"
+    elif observed_units < requirement["min_observed_units"]:
+        sufficient_status = "UNCHECKED"
+        sufficient_detail = ("已观察 %d 个材料单元，低于声明门槛 %d（%s）"
+                             % (observed_units, requirement["min_observed_units"],
+                                requirement["basis"]))
+    else:
+        sufficient_status = "PASS"
+        sufficient_detail = ("达到声明门槛 %d 个材料单元（%s）；数量门槛不代表代表性或结论正确"
+                             % (requirement["min_observed_units"], requirement["basis"]))
+    return {
+        "method_applicable": {
+            "status": structural,
+            "detail": "方法目录、阶段、领域、主张与理由的确定性判定；语义是否最合适仍由宿主判断",
+        },
+        "ready_to_execute": {
+            "status": ready_status, "detail": ready_detail,
+            "missing_inputs": missing_inputs, "missing_clearances": missing_clearances,
+            "declaration_only": True,
+        },
+        "evidence_observed": {
+            "status": observed_status, "observed_units": observed_units,
+            "detail": verification.get("detail") or "",
+        },
+        "evidence_sufficient": {
+            "status": sufficient_status, "observed_units": observed_units,
+            "requirement": requirement, "detail": sufficient_detail,
+        },
+        "decision_delivered": {
+            "status": "NOT_RUN",
+            "detail": "由交付/决定状态记录；方法校验不代替业务判断或用户验收",
+        },
+    }
+
+
+def _stage_overall(rows: Sequence[Dict[str, Any]], stage: str) -> str:
+    statuses = [((row.get("stages") or {}).get(stage) or {}).get("status") or "UNCHECKED"
+                for row in rows]
+    if not statuses:
+        return "UNCHECKED"
+    if "FAIL" in statuses:
+        return "FAIL"
+    if all(status == "PASS" for status in statuses):
+        return "PASS"
+    return "UNCHECKED"
+
+
 def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
            reason: str = "", have: Optional[Sequence[str]] = None,
            claims: Optional[Sequence[str]] = None, alternates: Optional[Sequence[str]] = None,
            domain: str = "", stage: str = "", decision_impact: str = "routine",
            material_refs: Optional[Sequence[Any]] = None,
-           execution_receipts: Optional[Sequence[Any]] = None) -> Dict[str, Any]:
+           execution_receipts: Optional[Sequence[Any]] = None,
+           sufficiency: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """对宿主提交的方法选择给出一份可复核的接受/拒绝判定。"""
     catalog = sure_engine.methods()
+    if sufficiency is not None and not isinstance(sufficiency, dict):
+        raise ValueError("sufficiency must be an object")
     decision_impact = str(decision_impact or "routine").strip().lower()
     if decision_impact not in ("routine", "high"):
         raise ValueError("decision_impact must be routine or high")
@@ -548,6 +735,11 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
             verification["detail"] = "method-bound observed material or execution verified"
         row["verification"] = verification
 
+    for row in rows:
+        method = catalog.get(row["method_id"], {})
+        row["stages"] = _method_stages(
+            row, method, _sufficiency_requirement(method, sufficiency))
+
     unknown = [row["method_id"] for row in rows
                if any(c["check"] == "method_known" and c["status"] == "FAIL"
                       for c in row["checks"])]
@@ -591,6 +783,13 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
     unverified_methods = [row["method_id"] for row in rows if row["verification"]["status"] != "PASS"]
     execution_readiness = "READY" if overall == "PASS" and not unverified_methods else (
         "BLOCKED" if overall == "FAIL" else "NOT_READY")
+    stages = {
+        "method_applicable": _stage_overall(rows, "method_applicable"),
+        "ready_to_execute": _stage_overall(rows, "ready_to_execute"),
+        "evidence_observed": _stage_overall(rows, "evidence_observed"),
+        "evidence_sufficient": _stage_overall(rows, "evidence_sufficient"),
+        "decision_delivered": "NOT_RUN",
+    }
     payload: Dict[str, Any] = {
         "schema": SCHEMA,
         "research_question": question or "",
@@ -609,6 +808,12 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
         "status": overall,
         "structural_validity": overall,
         "execution_readiness": execution_readiness,
+        "stages": stages,
+        "evidence_sufficiency": {
+            "status": stages["evidence_sufficient"],
+            "detail": ("；".join((row.get("stages") or {}).get("evidence_sufficient", {}).get("detail", "")
+                                 for row in rows) or "没有提交方法"),
+        },
         "verification": {
             "status": "PASS" if rows and not unverified_methods else "UNCHECKED",
             "verified_methods": verified_methods,
@@ -636,6 +841,12 @@ def render(payload: Dict[str, Any]) -> str:
     lines = ["方法选择校验：%s" % (payload["research_question"] or "-"),
              "  结构状态：%s" % payload["status"],
              "  执行就绪：%s" % payload["execution_readiness"]]
+    stages = payload.get("stages") or {}
+    if stages:
+        lines.append("  阶段：适用 %s｜启动条件 %s｜已观察 %s｜材料充分 %s｜决策交付 %s" % (
+            stages.get("method_applicable"), stages.get("ready_to_execute"),
+            stages.get("evidence_observed"), stages.get("evidence_sufficient"),
+            stages.get("decision_delivered")))
     if payload["proposed_methods"]:
         lines.append("  提交方法：%s" % "、".join(payload["proposed_methods"]))
     if payload["default_methods"]:
@@ -654,6 +865,9 @@ def render(payload: Dict[str, Any]) -> str:
         verification = row.get("verification") or _empty_verification()
         lines.append("    %-20s %-10s %s" % (
             "observed_execution", verification["status"], verification["detail"]))
+        for stage_name, stage in (row.get("stages") or {}).items():
+            lines.append("    %-20s %-10s %s" % (
+                stage_name, stage.get("status"), stage.get("detail")))
         for group in ("material_refs", "execution_receipts"):
             for result in verification[group]:
                 lines.append("      %-18s %-10s %s" % (
@@ -673,6 +887,13 @@ def render(payload: Dict[str, Any]) -> str:
 
 def cli_method_check(args: Any) -> int:
     try:
+        sufficiency = None
+        units = getattr(args, "sufficiency_units", None)
+        if units not in (None, ""):
+            sufficiency = {
+                "min_observed_units": int(units),
+                "basis": getattr(args, "sufficiency_basis", "") or "caller_declared",
+            }
         payload = assess(getattr(args, "question", "") or "",
                          methods=getattr(args, "method", None) or [],
                          reason=getattr(args, "reason", "") or "",
@@ -683,7 +904,8 @@ def cli_method_check(args: Any) -> int:
                          stage=getattr(args, "stage", "") or "",
                          decision_impact=getattr(args, "decision_impact", "routine") or "routine",
                          material_refs=getattr(args, "material_ref", None) or [],
-                         execution_receipts=getattr(args, "execution_receipt", None) or [])
+                         execution_receipts=getattr(args, "execution_receipt", None) or [],
+                         sufficiency=sufficiency)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2

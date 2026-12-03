@@ -54,7 +54,8 @@
         "discovery-interview",
         "contextual-inquiry",
         "diary-study",
-        "survey-ua"
+        "survey-ua",
+        "task-analysis"
       ],
       "decisions": [
         "哪个细分问题值得解决",
@@ -71,9 +72,7 @@
     "concept": {
       "label": "概念与方案",
       "methods": [
-        "concept-test",
-        "prototype-usability",
-        "task-analysis"
+        "concept-test"
       ],
       "decisions": [
         "价值主张是否被理解",
@@ -183,8 +182,7 @@
     "audit": {
       "label": "现有材料审计",
       "methods": [
-        "expert-review",
-        "analytics-cohort"
+        "expert-review"
       ],
       "decisions": [
         "结论能否被证据支持",

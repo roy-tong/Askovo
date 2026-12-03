@@ -64,7 +64,6 @@
       "label": "概念与工业设计",
       "methods": [
         "concept-test",
-        "prototype-usability",
         "clinic-static"
       ],
       "decisions": [
@@ -100,8 +99,7 @@
       "label": "工程与现场验证",
       "methods": [
         "lab-bench",
-        "beta-soak",
-        "telemetry-monitoring"
+        "beta-soak"
       ],
       "decisions": [
         "工程性能是否达标",
@@ -134,8 +132,8 @@
       "label": "试产与上市前",
       "methods": [
         "beta-soak",
-        "rma-review",
-        "lab-bench"
+        "lab-bench",
+        "telemetry-monitoring"
       ],
       "decisions": [
         "PVT 批次一致性",
@@ -151,9 +149,9 @@
     "postlaunch": {
       "label": "上市后",
       "methods": [
-        "rma-review",
         "telemetry-monitoring",
-        "discovery-interview"
+        "discovery-interview",
+        "rma-review"
       ],
       "decisions": [
         "真实失效模式与服务成本",
@@ -169,8 +167,7 @@
     "audit": {
       "label": "现有材料审计",
       "methods": [
-        "expert-review",
-        "rma-review"
+        "expert-review"
       ],
       "decisions": [
         "是否用台架/认证替代需求",

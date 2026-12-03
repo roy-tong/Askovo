@@ -477,6 +477,180 @@ class MethodAcceptanceTests(unittest.TestCase):
             result = method_acceptance._verify_collection("desk-secondary-research", Path("/manifest.json"))
         self.assertEqual("UNCHECKED", result["status"])
 
+    class _FakeDocuments:
+        def __init__(self, text, pages=None):
+            self.text = text
+            self.pages = pages
+
+        def parse(self, path):
+            document = {"text": self.text, "tables": [], "backend": "fake"}
+            if self.pages is not None:
+                document["pages"] = self.pages
+            return document
+
+    def make_binary_import(self, text, name="binary", locator=None, hash_value=""):
+        study = self.root / ("study-" + name)
+        (study / "02-data").mkdir(parents=True)
+        (study / "01-sources").mkdir()
+        (study / "study.json").write_text(json.dumps({"product_domain": "software"}),
+                                          encoding="utf-8")
+        raw = self.root / (name + ".pdf")
+        raw.write_bytes(b"%PDF-1.4\nfixture\n%%EOF\n")
+        record = {"record_id": "B1", "text": text, "method_id": "discovery-interview",
+                  "evidence_form": "self_report", "source_ref": str(raw)}
+        if locator:
+            record["source_locator"] = locator
+        if hash_value:
+            record["source_sha256"] = hash_value
+        (study / "02-data/evidence.jsonl").write_text(
+            json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+        return study, raw
+
+    def set_binary_hash(self, study, raw):
+        import hashlib
+        evidence = study / "02-data/evidence.jsonl"
+        record = json.loads(evidence.read_text(encoding="utf-8").splitlines()[0])
+        record["source_sha256"] = "sha256:" + hashlib.sha256(raw.read_bytes()).hexdigest()
+        evidence.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    def verify_binary(self, study):
+        return method_acceptance.assess(
+            "二进制材料是否可核验", methods=["discovery-interview"], reason="fixture",
+            have=self.have_for("discovery-interview"),
+            material_refs=[("discovery-interview", str(study), "B1")])
+
+    def material_result(self, payload):
+        return payload["methods"][0]["verification"]["material_refs"][0]
+
+    def test_binary_document_without_parser_stays_unchecked(self):
+        study, _ = self.make_binary_import("供应商账单显示本季度多收 270 美元")
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=None):
+            payload = self.verify_binary(study)
+        result = self.material_result(payload)
+        self.assertEqual("UNCHECKED", result["status"])
+        self.assertIn("parser", result["detail"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def test_binary_document_content_mismatch_stays_unchecked(self):
+        study, _ = self.make_binary_import("供应商账单显示本季度多收 270 美元")
+        fake = self._FakeDocuments("完全不相关的季度总结")
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=fake):
+            payload = self.verify_binary(study)
+        result = self.material_result(payload)
+        self.assertEqual("UNCHECKED", result["status"])
+        self.assertIn("differs", result["detail"])
+
+    def test_binary_document_parser_error_stays_unchecked(self):
+        study, _ = self.make_binary_import("供应商账单显示本季度多收 270 美元")
+        fake = mock.Mock()
+        fake.parse.side_effect = RuntimeError("corrupt pdf")
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=fake):
+            payload = self.verify_binary(study)
+        result = self.material_result(payload)
+        self.assertEqual("UNCHECKED", result["status"])
+        self.assertIn("cannot be parsed", result["detail"])
+
+    def test_binary_document_hash_mismatch_stays_unchecked(self):
+        study, _ = self.make_binary_import(
+            "供应商账单显示本季度多收 270 美元", hash_value="sha256:deadbeef")
+        fake = self._FakeDocuments("供应商账单显示本季度多收 270 美元")
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=fake):
+            payload = self.verify_binary(study)
+        result = self.material_result(payload)
+        self.assertEqual("UNCHECKED", result["status"])
+        self.assertIn("hash", result["detail"])
+        self.assertTrue(result["document_sha256"].startswith("sha256:"))
+
+    def test_binary_document_content_and_hash_match_is_ready(self):
+        text = "供应商账单显示本季度多收 270 美元"
+        study, raw = self.make_binary_import(text)
+        self.set_binary_hash(study, raw)
+        fake = self._FakeDocuments("年度报告。\n\n" + text)
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=fake):
+            payload = self.verify_binary(study)
+        result = self.material_result(payload)
+        self.assertEqual("PASS", result["status"])
+        self.assertEqual("fake", result["parser"])
+        self.assertTrue(result["document_sha256"].startswith("sha256:"))
+        self.assertEqual("READY", payload["execution_readiness"])
+
+    def test_binary_page_locator_requires_page_text(self):
+        text = "供应商账单显示本季度多收 270 美元"
+        study, _ = self.make_binary_import(
+            text, locator={"page": 2, "quote": text})
+        no_pages = self._FakeDocuments("封面\n\n" + text)
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=no_pages):
+            payload = self.verify_binary(study)
+        self.assertEqual("UNCHECKED", self.material_result(payload)["status"])
+        with_pages = self._FakeDocuments(text, pages=["封面", text])
+        with mock.patch.object(method_acceptance.shared_capabilities,
+                               "content_module", return_value=with_pages):
+            payload = self.verify_binary(study)
+        self.assertEqual("PASS", self.material_result(payload)["status"])
+        self.assertTrue(self.material_result(payload)["page_verified"])
+
+    def test_one_verified_record_is_observed_but_not_sufficient(self):
+        study = self.make_import()
+        payload = method_acceptance.assess(
+            "访谈材料是否已执行", methods=["discovery-interview"], reason="fixture",
+            have=self.have_for("discovery-interview"),
+            material_refs=[("discovery-interview", str(study), "R1")])
+        row = payload["methods"][0]
+        self.assertEqual("PASS", row["stages"]["method_applicable"]["status"])
+        self.assertEqual("PASS", row["stages"]["ready_to_execute"]["status"])
+        self.assertEqual("PASS", row["stages"]["evidence_observed"]["status"])
+        self.assertEqual("UNCHECKED", row["stages"]["evidence_sufficient"]["status"])
+        self.assertIn("门槛", row["stages"]["evidence_sufficient"]["detail"])
+        self.assertEqual("NOT_RUN", row["stages"]["decision_delivered"]["status"])
+        self.assertEqual("UNCHECKED", payload["stages"]["evidence_sufficient"])
+        self.assertEqual("READY", payload["execution_readiness"])
+
+    def test_declared_threshold_controls_sufficiency(self):
+        study = self.make_import()
+        kwargs = dict(
+            methods=["discovery-interview"], reason="fixture",
+            have=self.have_for("discovery-interview"),
+            material_refs=[("discovery-interview", str(study), "R1")])
+        below = method_acceptance.assess(
+            "访谈材料是否已执行",
+            sufficiency={"min_observed_units": 2, "basis": "两位独立受访者"}, **kwargs)
+        self.assertEqual("UNCHECKED",
+                         below["methods"][0]["stages"]["evidence_sufficient"]["status"])
+        self.assertIn("低于声明门槛 2",
+                      below["methods"][0]["stages"]["evidence_sufficient"]["detail"])
+        met = method_acceptance.assess(
+            "访谈材料是否已执行",
+            sufficiency={"min_observed_units": 1, "basis": "单次深访足够回答这个问题"}, **kwargs)
+        self.assertEqual("PASS", met["methods"][0]["stages"]["evidence_sufficient"]["status"])
+        self.assertIn("不代表代表性",
+                      met["methods"][0]["stages"]["evidence_sufficient"]["detail"])
+
+    def test_structural_pass_without_material_is_ready_to_execute_only(self):
+        payload = method_acceptance.assess(
+            "访谈材料是否已执行", methods=["discovery-interview"], reason="fixture",
+            have=self.have_for("discovery-interview"))
+        row = payload["methods"][0]
+        self.assertEqual("PASS", row["stages"]["ready_to_execute"]["status"])
+        self.assertEqual("UNCHECKED", row["stages"]["evidence_observed"]["status"])
+        self.assertEqual("NOT_READY", payload["execution_readiness"])
+
+    def test_missing_inputs_block_ready_to_execute(self):
+        payload = method_acceptance.assess(
+            "访谈材料是否已执行", methods=["discovery-interview"], reason="fixture",
+            have=[])
+        row = payload["methods"][0]
+        self.assertEqual("UNCHECKED", row["stages"]["ready_to_execute"]["status"])
+        self.assertIn("participants_or_responses",
+                      row["stages"]["ready_to_execute"]["missing_inputs"])
+
+
+
     def test_all_local_runtime_receipts_are_nonempty_read_only_and_sanitized(self):
         cases = [
             ("survey-ua", self.make_survey()),

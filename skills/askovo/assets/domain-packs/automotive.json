@@ -97,8 +97,7 @@
       "methods": [
         "driving-simulator",
         "closed-course",
-        "on-road",
-        "naturalistic-driving"
+        "on-road"
       ],
       "decisions": [
         "分心、workload、接管与误用",
@@ -167,8 +166,7 @@
     "audit": {
       "label": "现有材料审计",
       "methods": [
-        "expert-review",
-        "naturalistic-driving"
+        "expert-review"
       ],
       "decisions": [
         "是否把诊所/模拟器写成道路安全",

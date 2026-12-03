@@ -69,7 +69,6 @@
       "methods": [
         "concept-test",
         "packaging-test",
-        "shelf-test",
         "maxdiff"
       ],
       "decisions": [
@@ -87,7 +86,6 @@
       "label": "产品测试",
       "methods": [
         "clt",
-        "concept-test",
         "packaging-test"
       ],
       "decisions": [
@@ -138,11 +136,7 @@
     },
     "prelaunch": {
       "label": "上市前",
-      "methods": [
-        "panel-repeat",
-        "price-promo-test",
-        "shelf-test"
-      ],
+      "methods": [],
       "decisions": [
         "首购与复购是否分离",
         "试销与渠道准备"
@@ -157,8 +151,8 @@
     "postlaunch": {
       "label": "上市后",
       "methods": [
-        "panel-repeat",
-        "rma-review"
+        "rma-review",
+        "panel-repeat"
       ],
       "decisions": [
         "真实复购、渗透与转换",
@@ -174,8 +168,7 @@
     "audit": {
       "label": "现有材料审计",
       "methods": [
-        "expert-review",
-        "panel-repeat"
+        "expert-review"
       ],
       "decisions": [
         "是否用喜好/意愿替代复购",
