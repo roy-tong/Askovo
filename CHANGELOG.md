@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.30.1 — 2026-12-03
+
+### Fixed
+
+- Binary PDF/Office evidence is no longer accepted just because the file exists. `method-check` now verifies the document SHA-256, parsed text and an optional page/paragraph locator; a missing parser, hash mismatch or absent quote stays `UNCHECKED`.
+- Method acceptance separates five states: applicable, ready to execute (declaration-level), evidence observed, evidence sufficient (only against a declared threshold) and decision delivered. One verified record is observed, not sufficient.
+- Domain packs now recommend methods only in stages declared by the method catalog; 14 stage/lifecycle mismatches removed and locked by `tests/test_domain_pack_consistency.py`.
+- Domain-pack evidence plans must use evidence forms declared by the method catalog.
+
+### Verification
+
+- 1256 offline tests pass, including binary-document hash/parse/locator and parser-failure regressions.
+- Real research tasks, external collection and independent semantic review remain separate evidence.
+
 ## 2.30.0 — 2026-12-03
 
 ### Added

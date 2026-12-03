@@ -6508,6 +6508,10 @@ def build_parser() -> argparse.ArgumentParser:
     method_check_parser.add_argument("--stage", choices=sure_engine.STAGES)
     method_check_parser.add_argument("--decision-impact", choices=("routine", "high"), default="routine",
                                      help="high 影响决策需独立复核；不改变结构/执行状态")
+    method_check_parser.add_argument("--sufficiency-units", type=int, default=None,
+                                     help="已声明的材料充分性门槛（材料单元数）；不声明则保持 UNCHECKED")
+    method_check_parser.add_argument("--sufficiency-basis", default="",
+                                     help="门槛依据，例如样本设计或饱和判断")
     method_check_parser.add_argument("--json", action="store_true")
     method_check_parser.set_defaults(func=method_acceptance.cli_method_check)
 

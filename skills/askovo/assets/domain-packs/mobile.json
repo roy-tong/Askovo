@@ -80,7 +80,8 @@
       "methods": [
         "prototype-usability",
         "task-analysis",
-        "accessibility-eval"
+        "accessibility-eval",
+        "lab-bench"
       ],
       "decisions": [
         "尺寸/触达/佩戴/手势/跨端",
@@ -97,8 +98,7 @@
       "label": "实验室/外场/Beta",
       "methods": [
         "lab-bench",
-        "beta-soak",
-        "telemetry-monitoring"
+        "beta-soak"
       ],
       "decisions": [
         "工程达标、版本回归",
@@ -133,7 +133,8 @@
       "methods": [
         "beta-soak",
         "lab-bench",
-        "rma-review"
+        "rma-review",
+        "telemetry-monitoring"
       ],
       "decisions": [
         "发布/回滚门槛",
@@ -166,8 +167,7 @@
     "audit": {
       "label": "现有材料审计",
       "methods": [
-        "expert-review",
-        "lab-bench"
+        "expert-review"
       ],
       "decisions": [
         "是否用跑分/精选样张替代体验",

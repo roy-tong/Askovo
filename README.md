@@ -86,10 +86,10 @@ Run the offline sample first:
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.30.0
+<!--OVO:askovo-stable-->pipx install askovo==2.30.1
 askovo demo<!--/OVO:askovo-stable-->
 # Preview (prerelease acceptance)
-<!--OVO:askovo-preview-->pipx install askovo==2.30.0
+<!--OVO:askovo-preview-->pipx install askovo==2.30.1
 askovo demo<!--/OVO:askovo-preview-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 ```
