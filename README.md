@@ -6,9 +6,6 @@
 
 # Askovo
 
-> 分类：商业项目｜状态：当前推进｜最后整理：2026-12-02
-> 一句话：研究、证据、假设验证与产品决策产品；族内正式仓库。
-
 **Build what people actually need.**
 
 Open-source AI-native empirical research and demand validation. Organize real user research, test demand assumptions, and return evidence, counterevidence and a reviewable product decision.
@@ -84,13 +81,16 @@ The host agent restates the decision, success criteria and authorization boundar
 
 Run the offline sample first:
 
+<!--OVO:askovo-stable-->
 ```bash
-# Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.30.1
-askovo demo<!--/OVO:askovo-stable-->
-# Preview (prerelease acceptance)
-<!--OVO:askovo-preview-->pipx install askovo==2.30.1
-askovo demo<!--/OVO:askovo-preview-->
+pipx install askovo==2.30.1
+askovo demo
+```
+<!--/OVO:askovo-stable-->
+
+Or start a dry-run research question directly:
+
+```bash
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 ```
 
