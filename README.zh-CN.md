@@ -81,13 +81,16 @@ AI 扩大个体职责的速度，快于它扩大专业能力的速度。产品�
 
 先跑离线样例：
 
+<!--OVO:askovo-stable-->
 ```bash
-# Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.30.1
-askovo demo<!--/OVO:askovo-stable-->
-# Preview（预发行验收）
-<!--OVO:askovo-preview-->pipx install askovo==2.30.1
-askovo demo<!--/OVO:askovo-preview-->
+pipx install askovo==2.30.1
+askovo demo
+```
+<!--/OVO:askovo-stable-->
+
+或直接发起一个研究问题试跑：
+
+```bash
 askovo do "要不要为小团队重做 onboarding？" --domain software --dry-run
 ```
 
