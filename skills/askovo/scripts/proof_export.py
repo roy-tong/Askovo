@@ -17,9 +17,9 @@ PROOF_SCHEMA = "ovo.proof/1"
 CHECKS_SCHEMA = "ovo.proof-checks/1"
 REPLAY_SCHEMA = "ovo.replay-manifest/1"
 
-# 家族证明态的正本是 `ovo-acceptance/ovo_acceptance/proof.py` 的 `STATUSES`。
+# 家族证明态的正本是 `ovo-lab/ovo_acceptance/proof.py` 的 `STATUSES`。
 # 三个产品各自独立可安装，运行时不能 import 那个兄弟目录，所以在各自产品里
-# 声明同一份词汇，由 `ovo-acceptance/tests/test_family_proof_vocabulary.py`
+# 声明同一份词汇，由 `ovo-lab/tests/test_family_proof_vocabulary.py`
 # 静态比对四份副本（三产品 + buyer-ledger）。改动这里必须同步那边。
 PROOF_STATUSES = frozenset({"PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED"})
 

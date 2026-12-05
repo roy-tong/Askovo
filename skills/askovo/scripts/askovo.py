@@ -32,21 +32,27 @@ if str(_SCRIPT_DIR) not in sys.path:
 
 
 def find_acceptance_home():
-    """找到 `ovo-acceptance` 运行时的目录，找不到返回 None。
+    """找到 `ovo-lab` 运行时的目录，找不到返回 None。
 
     以前 `case` 子命令硬编码 `_SCRIPT_DIR.parents[3] / "ovo-acceptance"`：只在
     主工作树处于那个固定深度时成立。在 `git worktree` 或 `临时工作区/<agent>/`
     里跑时层级不同，`askovo case` 直接报"运行时未找到"——而那正是资产库要求
     必须能登记的场景。改成从脚本目录逐级向上找真正含
     `ovo_acceptance/casebook.py` 的那一层；`OVO_ACCEPTANCE_HOME` 仍然优先。
+
+    目录名两个都认：族级仓库已从 `ovo-acceptance/` 改名为 `ovo-lab/`，但本工作
+    区的 `临时工作区/<agent>/` 里还留着改名前建的整套 checkout（4 个），旧
+    checkout 里的产品要能继续登记案例。只认新名等于在那些目录上装作"运行时
+    不存在"。
     """
     override = os.environ.get("OVO_ACCEPTANCE_HOME")
     if override:
         return Path(override)
     for ancestor in [_SCRIPT_DIR] + list(_SCRIPT_DIR.parents):
-        candidate = ancestor / "ovo-acceptance"
-        if (candidate / "ovo_acceptance" / "casebook.py").is_file():
-            return candidate
+        for name in ("ovo-lab", "ovo-acceptance"):
+            candidate = ancestor / name
+            if (candidate / "ovo_acceptance" / "casebook.py").is_file():
+                return candidate
     return None
 
 import sure_engine  # noqa: E402

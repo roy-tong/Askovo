@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.30.2 — 2026-12-05
+
+### Fixed
+
+- Native case, shared-content and proof-export discovery accept both `ovo-lab/` and legacy `ovo-acceptance/` checkouts, preferring the current name. Family integration tests now target the current directory instead of silently skipping after the rename.
+- Current document and contract references point to `01-族级文档/`; the obsolete `ai输出` compatibility symlink is removed. Historical changelog entries remain unchanged.
+
+### Verification
+
+- 1256 offline tests pass, including real family-runtime discovery and shared-vocabulary checks.
+- No external collection, evidence promotion or business result is claimed by this compatibility release.
+
 ## 2.30.1 — 2026-12-03
 
 ### Fixed
