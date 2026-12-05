@@ -31,9 +31,9 @@ if str(SCRIPTS) not in sys.path:
 
 import decide  # noqa: E402
 
-# `ovo-acceptance` 是族级共享运行时，在仓库上面一层。Askovo 可以 pip 单独安装，
+# `ovo-lab` 是族级共享运行时，在仓库上面一层。Askovo 可以 pip 单独安装，
 # 那个目录不在时与家族口径相关的断言跳过；在的时候必须真比。
-FAMILY_TASK_RESULT_SCHEMA = (ROOT.parent / "ovo-acceptance" / "contracts"
+FAMILY_TASK_RESULT_SCHEMA = (ROOT.parent / "ovo-lab" / "contracts"
                              / "task-result.schema.json")
 
 
@@ -75,7 +75,7 @@ class TaskResultVocabularyTest(unittest.TestCase):
                              "%s 的键必须与 TASK_RESULT_STATUSES 相等" % name)
 
     @unittest.skipUnless(FAMILY_TASK_RESULT_SCHEMA.is_file(),
-                         "ovo-acceptance 不在，Askovo 单独安装中")
+                         "ovo-lab 不在，Askovo 单独安装中")
     def test_the_declared_statuses_are_the_family_ones(self):
         schema = json.loads(FAMILY_TASK_RESULT_SCHEMA.read_text(encoding="utf-8"))
         family = schema["properties"]["status"]["enum"]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """C-01 §3 error-registry contract: exactly ten reason codes, no more, no less.
 
-Contract source: `ai输出/ovo-C01-委托语义合同-v1-20261115.md` §3 (the frozen
+Contract source: `01-族级文档/研发交付/90-历史版本/ovo-C01-委托语义合同-v1-20261115.md` §3 (the frozen
 delegation-semantics contract shared by Askovo, Growovo and Verovo).
 
 Why this file exists: `reason_code` is the machine-readable half of "correct

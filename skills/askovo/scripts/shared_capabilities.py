@@ -18,9 +18,12 @@ def content_module(name: str) -> Optional[Any]:
     if env:
         roots.append(Path(env).expanduser())
     for parent in Path(__file__).resolve().parents:
-        candidate = parent / "ovo-lab"
-        if (candidate / "ovo_content" / "documents.py").is_file():
-            roots.append(candidate)
+        # 族级仓库改名前的目录名也要认：本工作区 `临时工作区/<agent>/` 里还有
+        # 改名前建的整套 checkout，旧 checkout 里的 Askovo 仍要能取到内容层。
+        for name in ("ovo-lab", "ovo-acceptance"):
+            candidate = parent / name
+            if (candidate / "ovo_content" / "documents.py").is_file():
+                roots.append(candidate)
     for root in roots:
         text = str(root)
         added = text not in sys.path

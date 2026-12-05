@@ -743,10 +743,10 @@ askovo capture plan export-experiment \
 ```bash
 askovo case list
 askovo case show A-HMC-RESEARCH-01
-askovo case incidents --out ../ai输出/ovo-真实任务资产库/INCIDENTS.md
+askovo case incidents --out ../01-族级文档/ovo-真实任务资产库/INCIDENTS.md
 askovo case validate
 askovo case replay A-GOLF-DISCOVERY-01 --run-root /tmp/ovo-case-runs
 askovo case verify --run-root /tmp/ovo-case-verification
 ```
 
-`case` 调用 `ovo-acceptance` 的共享运行时。默认注册表决定家族工作区根路径；`OVO_ACCEPTANCE_HOME` 覆盖运行时位置，`OVO_CASE_REGISTRY` 覆盖案例注册表，`OVO_CASE_ROOT` 显式覆盖证据根目录。`task_rerun` 与 `evidence_only` 分开，外部写案例只复核证据，不重新发送、付款或签核。
+`case` 调用 `ovo-lab` 的共享运行时。默认注册表决定家族工作区根路径；`OVO_ACCEPTANCE_HOME` 覆盖运行时位置，`OVO_CASE_REGISTRY` 覆盖案例注册表，`OVO_CASE_ROOT` 显式覆盖证据根目录。`task_rerun` 与 `evidence_only` 分开，外部写案例只复核证据，不重新发送、付款或签核。

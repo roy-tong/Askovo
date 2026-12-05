@@ -85,9 +85,9 @@ _STATE_REASONS = {
 }
 
 #: `ovo.task-result/1` 的六个业务态。正本是
-#: ovo-acceptance/contracts/task-result.schema.json 的 `properties.status.enum`。
+#: ovo-lab/contracts/task-result.schema.json 的 `properties.status.enum`。
 #: Askovo 可以单独安装，运行时读不到那个兄弟目录，所以这里声明同一份取值，
-#: 由 ovo-acceptance/tests/test_schema_registry_coverage.py 静态比对。
+#: 由 ovo-lab/tests/test_schema_registry_coverage.py 静态比对。
 #: 改这里必须同步那份 schema，否则家族测试失败。
 TASK_RESULT_STATUSES = (
     "running", "waiting_external", "needs_decision",
@@ -1066,7 +1066,7 @@ def _artifact_refs(workspace: Path, task: Dict[str, Any]) -> List[str]:
 
 
 #: C-01-Lite 状态词表：内部状态 → 六个对外词（冻结，见
-#: ai输出/ovo-C01-Lite-最小委托契约-v1-20261115.md）。
+#: 01-族级文档/研发交付/ovo-C01-Lite-最小委托契约-v1-20261115.md）。
 _DELEGATION_STATE = {
     "created": "NEEDS_INPUT",
     "scoped": "READY",

@@ -1,6 +1,6 @@
 """C-01-Lite 合同：decide status 必须给出最小委托投影。
 
-契约：ai输出/ovo-C01-Lite-最小委托契约-v1-20261115.md
+契约：01-族级文档/研发交付/ovo-C01-Lite-最小委托契约-v1-20261115.md
 """
 import json
 import os
