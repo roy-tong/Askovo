@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.31.0 — 2026-12-07
+
+### Added
+
+- **Host-selected research strategy.** `askovo loop strategy STUDY` and MCP `askovo_research_loop(action="strategy")` expose current gaps, eligible sources, executable actions and method-review options. The host returns `plan / wait / stop`, reason, alternative, revisit condition and phases; stale basis, unavailable choices, same-phase conflicts and unknown observations are rejected. An authorized run executes only the selected action, records its decision ID, rechecks before dispatch and returns to `authorized` for reassessment. The protocol never widens the envelope, promotes evidence or replaces loop assessment.
+- Loop IDs now include microseconds, preventing two plans created in the same second from sharing an identity.
+
+### Verification
+
+- 1257 offline tests pass, including CLI/MCP parity, stale-input rejection and source/evidence byte snapshots. No external collection, recruitment, evidence promotion or research verdict is claimed by this release.
+
 ## 2.30.2 — 2026-12-05
 
 ### Fixed

@@ -32,6 +32,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import adaptive_strategy
 import sure_engine
 
 STATE_RELATIVE = Path("04-findings/research-loop.json")
@@ -1149,7 +1150,7 @@ def plan(
             "schema_version": SCHEMA_VERSION,
             "kind": KIND,
             "study_id": str(study.get("study_id") or ""),
-            "loop_id": "loop-" + datetime.now().strftime("%Y%m%dT%H%M%S"),
+            "loop_id": "loop-" + datetime.now().strftime("%Y%m%dT%H%M%S%f"),
             "created_at": _now(),
             "updated_at": _now(),
             "status": "planned",
@@ -1329,6 +1330,60 @@ def _covered_keys(state: Dict[str, Any]) -> set:
     return _resolved_keys(state)
 
 
+def _strategy_store(study_dir, state):
+    return state_path(study_dir).with_name("strategy.sqlite3"), state["loop_id"]
+
+
+def _strategy_snapshot(study_dir, state):
+    gaps = detect_gaps(study_dir)
+    sources = [s for s in eligible_sources(study_dir) if s in state["sources"]]
+    remaining = state["envelope"]["max_records_total"] - state["totals"]["records"]
+    within_budget = len(state["rounds"]) < state["envelope"]["max_rounds"]
+    catalog = {}
+    executable = {}
+    for gap in gaps:
+        key = gap["key"]
+        phase = gap_state(state, key)
+        if gap.get("actionable") and phase == "open":
+            catalog["analysis|" + key] = dict(kind="analyze", scope=key, eligible=False,
+                goal="Analyze the collected candidates once this gap has observations",
+                requires="local collection receipt for this gap")
+        for candidate in gap.get("research_action_candidates", []):
+            kind = candidate["action"]
+            if kind in ("collect", "analyze", "stop"):
+                continue
+            catalog[kind + ":" + key] = dict(kind="human_handoff", goal=candidate["task"],
+                eligible=phase == "open" and within_budget, scope=key, rationale=candidate["rationale"])
+        for source in sources or [None]:
+            actions = build_actions([gap], [source] if source else [], attempted=state.get("attempted") or {},
+                                    limit_actions=2, remaining_records=remaining, gap_states={key: phase})
+            for action in actions:
+                choice = action["attempt_key"]
+                catalog[choice] = dict(kind=action["kind"], scope=key, goal=gap.get("detail"),
+                    platform=action.get("platform"), eligible=within_budget)
+                executable[choice] = action
+    study = _study(study_dir)
+    selected_methods = set(study.get("selected_methods") or [])
+    for method_id, method in sure_engine.methods().items():
+        catalog["method:" + method_id] = dict(kind="method_review", goal=method["answers"],
+            eligible=bool(gaps) and within_budget and (not selected_methods or method_id in selected_methods),
+            scope="research design", supports=method["supports"], limits=method["does_not_support"])
+    fixtures = {s["platform"]: hashlib.sha256(Path(s["fixture"]).read_bytes()).hexdigest()
+                for s in sources if s.get("fixture")}
+    facts = dict(fixtures=fixtures, goal=study.get("decision") or study.get("title"), envelope=state["envelope"],
+                 totals=state["totals"], gaps=[(g["key"], gap_state(state, g["key"])) for g in gaps],
+                 evidence=_sha([_reasoning(study_dir), state.get("evaluations", []), state.get("mappings", []), state.get("attempted", {}),
+                                cli_module().audit_payload(study_dir).get("summary")]))
+    return facts, catalog, executable
+
+
+def strategy(study_dir, planning=None):
+    with _lock(study_dir):
+        state = load_state(study_dir)
+        path, scope = _strategy_store(study_dir, state)
+        return adaptive_strategy.decide(path, scope, lambda: _strategy_snapshot(study_dir, state)[:2], planning)
+
+
 def run(study_dir: Path) -> Dict[str, Any]:
     """Execute rounds inside the authorized envelope until exhausted or covered."""
     with _lock(study_dir):
@@ -1351,6 +1406,16 @@ def _run(study_dir: Path) -> Dict[str, Any]:
             "the loop stopped mid-action and still needs review; inspect "
             "04-findings/research-loop.json and the collected files, then run "
             "`askovo loop plan --reset`")
+    selected = None
+    strategy_id = None
+    path, scope = _strategy_store(study_dir, state)
+    if adaptive_strategy.registered(path, scope):
+        facts, catalog, actions = _strategy_snapshot(study_dir, state)
+        decision = adaptive_strategy.decide(path, scope, lambda: (facts, catalog))
+        selected = next((actions[k] for k in decision["current_choices"] if k in actions), None)
+        if selected is None:
+            return dict(status(study_dir), strategy_status=decision["status"], strategy_choices=decision["current_choices"])
+        strategy_id = decision["plan"]["decision_id"]
     # Offline analysis is useful precisely while a chain still needs writing.
     # The Design gate is enforced immediately before each collection action below.
     state["status"] = "running"
@@ -1358,7 +1423,7 @@ def _run(study_dir: Path) -> Dict[str, Any]:
     _save(state_path(study_dir), state)
 
     try:
-        return _execute_rounds(study_dir, state)
+        return _execute_rounds(study_dir, state, selected, strategy_id)
     finally:
         if state.get("status") == "running":
             state["status"] = "blocked"
@@ -1580,7 +1645,7 @@ def _analyze_gap(study_dir: Path, state: Dict[str, Any], action: Dict[str, Any])
     }
 
 
-def _execute_rounds(study_dir: Path, state: Dict[str, Any]) -> Dict[str, Any]:
+def _execute_rounds(study_dir: Path, state: Dict[str, Any], selected=None, strategy_id=None) -> Dict[str, Any]:
     envelope = state["envelope"]
     sources = state.get("sources") or []
     executed = 0
@@ -1630,7 +1695,7 @@ def _execute_rounds(study_dir: Path, state: Dict[str, Any]) -> Dict[str, Any]:
         decision = "analyze_existing" if pending_analyze else (
             "continue_collecting" if remaining > 0 else "stop_with_reason")
         state["last_decision"] = decision
-        actions = build_actions(
+        actions = [selected] if selected is not None else build_actions(
             plannable, sources,
             attempted=state.get("attempted") or {},
             limit_actions=int(envelope["max_actions_per_round"]),
@@ -1658,6 +1723,12 @@ def _execute_rounds(study_dir: Path, state: Dict[str, Any]) -> Dict[str, Any]:
                 state["stop_reason"] = "sources_exhausted"
             state["last_decision"] = "stop_with_reason"
             break
+        if strategy_id:
+            path, scope = _strategy_store(study_dir, state)
+            refreshed = adaptive_strategy.decide(path, scope, lambda: _strategy_snapshot(study_dir, state)[:2])
+            if (refreshed["plan"] or {}).get("decision_id") != strategy_id:
+                state.update(status="authorized", stop_reason="strategy_changed_before_dispatch")
+                break
         round_index = len(state["rounds"]) + 1
         for index, action in enumerate(actions, start=1):
             if executed >= int(envelope["max_actions_per_round"]) * int(envelope["max_rounds"]):
@@ -1674,6 +1745,8 @@ def _execute_rounds(study_dir: Path, state: Dict[str, Any]) -> Dict[str, Any]:
             "records_added": 0,
             "audit": None,
         }
+        if strategy_id:
+            record["strategy_decision_id"] = strategy_id
         state["rounds"].append(record)
         _save(state_path(study_dir), state)
 
@@ -1791,6 +1864,11 @@ def _execute_rounds(study_dir: Path, state: Dict[str, Any]) -> Dict[str, Any]:
         if record["records_added"] == 0 and collected_in_round:
             state["status"] = "completed" if state.get("candidates") else "blocked"
             state["stop_reason"] = "no_new_material"
+            break
+
+        if strategy_id:
+            state["status"] = "authorized"
+            state["stop_reason"] = "reassess_after_strategy_action"
             break
 
     state["updated_at"] = _now()
@@ -2107,6 +2185,7 @@ def status(study_dir: Path) -> Dict[str, Any]:
     return {
         "loop_id": state.get("loop_id"),
         "study_id": state.get("study_id"),
+        "strategy_entry": "loop strategy",
         "status": state.get("status"),
         "stop_reason": state.get("stop_reason"),
         "last_decision": state.get("last_decision"),

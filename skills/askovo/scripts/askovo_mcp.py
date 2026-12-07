@@ -407,9 +407,10 @@ def _build_decide_task_id(action: str):
 
 def _build_loop(arguments: dict[str, Any]) -> argparse.Namespace:
     action = _string(arguments.get("action"), "action")
-    if action not in ("plan", "status", "report", "run"):
-        raise ValueError("action must be plan, status, report or run")
+    if action not in ("plan", "status", "report", "run", "strategy"):
+        raise ValueError("action must be plan, status, report run or strategy")
     return _namespace(
+        planning=arguments.get("planning"),
         study_dir=_string(arguments.get("study_dir"), "study_dir"),
         action=action,
         reset=False,
@@ -1158,7 +1159,8 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "study_dir": {"type": "string"},
-                "action": {"enum": ["plan", "status", "report", "run"]},
+                "action": {"enum": ["plan", "status", "report", "run", "strategy"]},
+                "planning": {"type": "object", "description": "Strategy window, observations and optional host proposal"},
                 "max_rounds": {"type": "integer", "minimum": 1, "maximum": 20, "default": 3},
                 "max_actions": {"type": "integer", "minimum": 1, "maximum": 20, "default": 3},
                 "max_records": {"type": "integer", "minimum": 1, "maximum": 5000, "default": 300},

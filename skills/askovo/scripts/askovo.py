@@ -2947,6 +2947,12 @@ def command_loop(args: argparse.Namespace) -> int:
             )
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
+        if args.action == "strategy":
+            planning = getattr(args, "planning", None)
+            if getattr(args, "file", ""):
+                planning = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            print(json.dumps(research_loop.strategy(study_dir, planning), ensure_ascii=False, indent=2))
+            return 0
         if args.action == "advise":
             print(json.dumps(research_loop.advise(study_dir), ensure_ascii=False, indent=2))
             return 0
@@ -6786,7 +6792,7 @@ def build_parser() -> argparse.ArgumentParser:
              "authorized envelope; candidates wait for human evidence review",
     )
     loop_parser.add_argument("action",
-                             choices=("plan", "authorize", "run", "status", "report", "assess", "map", "advise"))
+                             choices=("plan", "authorize", "run", "status", "report", "assess", "map", "advise", "strategy"))
     loop_parser.add_argument("study_dir")
     loop_parser.add_argument("--reset", action="store_true", help="replace an existing loop state")
     loop_parser.add_argument("--authorize", action="store_true",
