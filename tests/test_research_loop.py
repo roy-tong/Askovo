@@ -104,6 +104,39 @@ class LoopHelpers:
     # -- tests ------------------------------------------------------------ #
 
 
+class AdaptiveResearchTest(LoopHelpers, unittest.TestCase):
+    def test_host_selects_specific_fixture_and_run_rechecks(self):
+        self.write_study()
+        self.assertEqual(0, self.plan()[0].returncode)
+        self.assertEqual(0, self.authorize().returncode)
+        def request(planning):
+            response = run_mcp({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                "name": "askovo_research_loop", "arguments": {"study_dir": str(self.study),
+                "action": "strategy", "planning": planning}}})[0]
+            return tool_payload(response)["result"]
+        packet = request({})["request"]
+        choices = [k for k, row in packet["catalog"].items() if row["kind"] == "collect" and row["eligible"]]
+        choice = choices[-1]
+        later = "analysis|" + packet["catalog"][choice]["scope"]
+        self.assertFalse(packet["catalog"][later]["available"])
+        p = dict(basis=packet["basis"], producer_id="fixture-host", decision="plan", reason="close a gap",
+                 alternative="wait for interview", revisit_when="after one observation", phases=[
+                 dict(scope="sample", start_when="now", choices=[choice], rationale="one source",
+                      observe="candidate records", stop_if="no access"),
+                 dict(scope="same gap", start_when="local collection receipt arrives", choices=[later],
+                      rationale="inspect the sample", observe="review candidate", stop_if="empty sample")])
+        plan = request({"proposal": p})["plan"]
+        proc = run_cli("loop", "run", str(self.study))
+        self.assertEqual(0, proc.returncode, proc.stdout)
+        state = json.loads((self.study / "04-findings/research-loop.json").read_text())
+        self.assertEqual(plan["decision_id"], state["rounds"][0]["strategy_decision_id"])
+        self.assertEqual([choice], [a["attempt_key"] for a in state["rounds"][0]["actions"]])
+        next_read = request({})
+        self.assertEqual("awaiting_host", next_read["status"])
+        self.assertTrue(next_read["request"]["catalog"][later]["available"])
+        self.assertEqual(1, len(state["rounds"]))
+
+
 class ResearchLoopTests(LoopHelpers, unittest.TestCase):
 
     def test_plan_uses_research_mode_weights(self) -> None:

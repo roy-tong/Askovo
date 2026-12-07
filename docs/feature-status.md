@@ -1,5 +1,12 @@
 # Askovo: implementation status
 
+## Research strategy is chosen by the host, validated here (2.31.0, 2026-12-07)
+
+- `askovo loop strategy <study> --file planning.json` exposes the current gaps, eligible sources, executable actions and method-review options to the host. The host returns `plan / wait / stop` with a reason, alternative, revisit condition and phases. CLI and MCP `askovo_research_loop(action="strategy")` share the implementation.
+- A proposal is rejected when its basis is stale, a current choice is unavailable, two conflicting choices share a phase, or an observation points to an unknown decision. The engine stores each revision in SQLite and never grants execution: `execution_authorized` stays `false`.
+- An authorized loop run uses the selected action, records its `strategy_decision_id`, rechecks the saved decision before dispatch and returns to `authorized` for reassessment after that action. It does not promote evidence, widen the envelope or replace the loop assessment.
+- **Verification:** 1257 offline tests pass, including CLI/MCP parity and stale-input rejection. No external collection, recruitment, evidence promotion or research verdict is claimed by this release.
+
 ## Method selection is submitted by the host and judged here (A-01, working tree, 2026-12-02)
 
 - `askovo method-check` takes a host-proposed selection (`--method`, `--reason`, `--have`, `--claim`, `--alternate`, optional `--domain` / `--stage`) and judges structure against `assets/method-catalog.json`: unknown ids and explicitly unsupported claims fail; stage/domain mismatches and missing declared inputs/clearances stay UNCHECKED with exact missing items. Rule 7 overrides require a recorded reason unless the selection is the question-shape default or its subset.

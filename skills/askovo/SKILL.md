@@ -285,6 +285,8 @@ Multiple routes, communities, queries, channels, or videos inside one platform c
 `askovo loop` automates orchestration, not judgment. Use it when the audit already names the open gap, or when the weakest node is not obvious:
 
 ```bash
+askovo loop strategy <study>                      # host sees current research gaps and choices
+askovo loop strategy <study> --file planning.json # accept a window, observations and a host proposal
 askovo loop plan <study>                          # gaps + eligible sources + envelope
 askovo loop authorize <study> --by "<operator>"   # a human act; MCP can never authorize
 askovo loop run <study>
@@ -405,3 +407,9 @@ Stop and ask before continuing when:
 9. the only path to a conclusion is a prohibited inference (prevalence, market size, or causality from a convenience sample).
 
 When a gate fails, deliver the failed check, its decision impact, and the next permitted remediation. A pass confirms configured structure, product/business reasoning links, and evidence chains; it does not certify truth, representativeness, market size, product or commercial success, release readiness, or causality.
+
+## Adaptive strategy decisions
+
+Use MCP `askovo_research_loop(action="strategy", study_dir=..., planning={})` or the CLI. The authorized run picks one current executable research action, records its decision ID, then re-audits. Handoff options require the host or reviewer. Only loop assessment closes a gap.
+
+Request choices using an empty planning object. Pass the same window, slots, conflicts and observations when submitting the proposal. Windows use timezone-aware `start` and `end`. `slots` maps choice IDs to narrower windows. `observations.for_decision` links feedback to a saved combination. Compare alternatives and return `proposal` with the request’s `basis`, `producer_id`, `decision` (plan, wait, stop), `reason`, `alternative`, `revisit_when` and `phases`. A phase supplies `scope`, `start_when`, `choices`, `rationale`, `observe`, `stop_if`. Only the first starts `now`. Wait/stop use an empty phase list. A wait may include `wake_at`; check again sooner if facts change.
