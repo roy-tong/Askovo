@@ -47,17 +47,43 @@ class MethodAcceptanceTests(unittest.TestCase):
                    "decision_impact": "high"}
         pending = method_acceptance.assess("What do users choose?", **options)
         self.assertEqual("PENDING", pending["independent_review"])
-        receipt = {"basis": pending["independent_review_basis"], "researcher": "owner",
-                   "reviewer": "method-specialist", "decision": "ACCEPTED",
-                   "note": "The scope matches the registered population."}
+        self.assertFalse(pending["decision_ready"])
+        self.assertIn("independent_review_pending", pending["decision_blockers"])
+        receipt = {
+            "basis": pending["independent_review_basis"], "researcher": "owner",
+            "researcher_role": "product lead", "reviewer": "method-specialist",
+            "reviewer_role": "independent method reviewer",
+            "reviewer_org": "external review group", "researcher_org": "product team",
+            "conflict_statement": "no financial or reporting relationship",
+            "access_scope": ["method check", "study evidence"], "decision": "ACCEPTED",
+            "reviewed_at": "2026-12-09T10:00:00+08:00",
+            "note": "The scope matches the registered population."}
         reviewed = method_acceptance.assess("What do users choose?", independent_receipt=receipt, **options)
         self.assertEqual("ACCEPTED", reviewed["independent_review"])
+        self.assertFalse(reviewed["independence"]["identity_verified"])
+        self.assertEqual("named_attestation", reviewed["independence"]["basis"])
         self.assertEqual(pending["execution_readiness"], reviewed["execution_readiness"])
         with self.assertRaisesRegex(ValueError, "different method check"):
             method_acceptance.assess("Changed question", independent_receipt=receipt, **options)
         with self.assertRaisesRegex(ValueError, "distinct"):
             method_acceptance.assess("What do users choose?",
                                      independent_receipt=dict(receipt, reviewer=" OWNER "), **options)
+        with self.assertRaisesRegex(ValueError, "conflict-of-interest"):
+            method_acceptance.assess(
+                "What do users choose?",
+                independent_receipt=dict(receipt, conflict_statement=""), **options)
+        with self.assertRaisesRegex(ValueError, "roles"):
+            method_acceptance.assess(
+                "What do users choose?",
+                independent_receipt=dict(receipt, reviewer_role=""), **options)
+        with self.assertRaisesRegex(ValueError, "actually accessed"):
+            method_acceptance.assess(
+                "What do users choose?",
+                independent_receipt=dict(receipt, access_scope=[]), **options)
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            method_acceptance.assess(
+                "What do users choose?",
+                independent_receipt=dict(receipt, reviewed_at="2026-12-09T10:00:00"), **options)
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -765,6 +791,8 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual("READY", payload["execution_readiness"])
         self.assertEqual("HOST_JUDGED", payload["semantic_fit"])
         self.assertEqual("PENDING", payload["independent_review"])
+        self.assertFalse(payload["decision_ready"])
+        self.assertIn("independent_review_pending", payload["decision_blockers"])
 
     def test_malformed_paths_and_refs_are_not_ready_without_mutating_inputs(self):
         malformed = self.root / "malformed.json"

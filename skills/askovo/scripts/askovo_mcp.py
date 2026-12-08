@@ -1381,7 +1381,7 @@ TOOLS: list[dict[str, Any]] = [
                 "domain": {"enum": ["software", "hardware", "consumer", "automotive", "mobile"]},
                 "stage": {"enum": ["discovery", "concept", "prototype", "validation", "pricing", "prelaunch", "postlaunch", "audit"]},
                 "decision_impact": {"enum": ["routine", "high"], "default": "routine"},
-                "independent_review": {"type": "string", "description": "Path to a named independent review receipt."},
+                "independent_review": {"type": "string", "description": "Path to a named independent review receipt with roles, conflict statement, accessed materials and a timezone-aware timestamp."},
                 "material_ref": {
                     "type": "array",
                     "items": {
