@@ -1038,6 +1038,27 @@ def list_decision_records(study_dir: Path, *, chain_id: str = "") -> Dict[str, A
     }
 
 
+def research_memory(study_dirs: Iterable[Path]) -> Dict[str, Any]:
+    """Project explicitly selected canonical decision histories for another task."""
+    studies = []
+    for directory in sorted({Path(item).resolve() for item in study_dirs}):
+        study, reasoning, path = _canonical(directory)
+        records = [item for item in reasoning.get("decision_records") or [] if isinstance(item, dict)]
+        records.sort(key=lambda item: (str(item.get("chain_id")), _version_number(item.get("version"))))
+        studies.append({
+            "study_id": study.get("study_id") or directory.name,
+            "canonical_artifact": str(path),
+            "source_fingerprint": _fingerprint(reasoning),
+            "hypotheses": study.get("hypotheses") or [],
+            "records": [{key: item.get(key) for key in (
+                "record_id", "chain_id", "version", "decision", "basis", "next_action",
+            )} for item in records],
+            "adoptions": reasoning.get("decision_adoptions") or [],
+        })
+    return {"studies": studies, "read_only": True,
+            "boundary": "Historical references remain scoped to their original studies."}
+
+
 def _version_number(value: Any) -> int:
     try:
         return int(value or 0)

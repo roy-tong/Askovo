@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.32.0 — 2026-12-08
+
+### Added
+
+- `askovo decision memory` reads hypotheses, evidence fingerprints, decision history and adoption references across explicitly selected studies. MCP exposes the same projection.
+- `method-check --independent-review` checks the named reviewer's independence and requires a review bound to the current method-check version.
+
+### Verification
+
+- Local review covered current and stale review inputs, CLI and MCP parity, and the existing study workflow. Actual research adoption still depends on real participants and decision owners.
+
 ## 2.31.0 — 2026-12-07
 
 ### Added

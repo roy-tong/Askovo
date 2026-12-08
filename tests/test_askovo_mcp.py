@@ -32,6 +32,26 @@ def tool_payload(response: dict) -> dict:
 
 
 class AskvoMcpServerTests(unittest.TestCase):
+    def test_cost_tool_does_not_round_or_coerce_invalid_minutes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            study = Path(tmp)
+            (study / "study.json").write_text("{}", encoding="utf-8")
+            arguments = {"action": "log", "study_dir": tmp, "task": "review"}
+            calls = [
+                {"jsonrpc": "2.0", "id": index, "method": "tools/call", "params": {
+                    "name": "askovo_cost", "arguments": dict(arguments, **values),
+                }}
+                for index, values in enumerate([
+                    {"minutes": True}, {"minutes": 2.5}, {"minutes": 2, "baseline_minutes": False},
+                    {"minutes": 2, "baseline_minutes": 3.8},
+                ], start=1)
+            ]
+            responses = run_mcp(*calls)
+            self.assertEqual(4, len(responses))
+            for response in responses:
+                self.assertEqual(2, tool_payload(response)["exit_code"])
+            self.assertFalse((study / "02-data" / "verify-log.jsonl").exists())
+
     def test_package_entry_forwards_tools_flag(self) -> None:
         completed = subprocess.run(
             [sys.executable, str(ROOT / "askovo/mcp.py"), "--tools"],
