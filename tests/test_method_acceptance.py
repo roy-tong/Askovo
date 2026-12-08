@@ -42,6 +42,23 @@ def _check(row, name):
 
 
 class MethodAcceptanceTests(unittest.TestCase):
+    def test_named_method_review_is_bound_and_separate_from_execution(self):
+        options = {"methods": ["survey-ua"], "reason": "measure candidate uptake",
+                   "decision_impact": "high"}
+        pending = method_acceptance.assess("What do users choose?", **options)
+        self.assertEqual("PENDING", pending["independent_review"])
+        receipt = {"basis": pending["independent_review_basis"], "researcher": "owner",
+                   "reviewer": "method-specialist", "decision": "ACCEPTED",
+                   "note": "The scope matches the registered population."}
+        reviewed = method_acceptance.assess("What do users choose?", independent_receipt=receipt, **options)
+        self.assertEqual("ACCEPTED", reviewed["independent_review"])
+        self.assertEqual(pending["execution_readiness"], reviewed["execution_readiness"])
+        with self.assertRaisesRegex(ValueError, "different method check"):
+            method_acceptance.assess("Changed question", independent_receipt=receipt, **options)
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            method_acceptance.assess("What do users choose?",
+                                     independent_receipt=dict(receipt, reviewer=" OWNER "), **options)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

@@ -83,7 +83,7 @@ AI 扩大个体职责的速度，快于它扩大专业能力的速度。产品�
 
 <!--OVO:askovo-stable-->
 ```bash
-pipx install askovo==2.31.0
+pipx install askovo==2.32.0
 askovo demo
 ```
 <!--/OVO:askovo-stable-->

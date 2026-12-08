@@ -3415,6 +3415,10 @@ def command_decision(args: argparse.Namespace) -> int:
     """Record and replay versioned decisions inside the canonical reasoning chain."""
     study_dir = Path(args.study_dir).resolve()
     try:
+        if args.action == "memory":
+            result = decision_review.research_memory([study_dir, *(Path(path) for path in args.include_study)])
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         if args.action == "record":
             result = decision_review.record_decision(
                 study_dir,
@@ -6520,6 +6524,8 @@ def build_parser() -> argparse.ArgumentParser:
     method_check_parser.add_argument("--stage", choices=sure_engine.STAGES)
     method_check_parser.add_argument("--decision-impact", choices=("routine", "high"), default="routine",
                                      help="high 影响决策需独立复核；不改变结构/执行状态")
+    method_check_parser.add_argument("--independent-review", default="", metavar="FILE",
+                                     help="reviewer receipt bound to independent_review_basis")
     method_check_parser.add_argument("--sufficiency-units", type=int, default=None,
                                      help="已声明的材料充分性门槛（材料单元数）；不声明则保持 UNCHECKED")
     method_check_parser.add_argument("--sufficiency-basis", default="",
@@ -7385,8 +7391,10 @@ def build_parser() -> argparse.ArgumentParser:
         "decision",
         help="record, adopt, list and replay decisions; adoption is a separate owner receipt",
     )
-    decision_parser.add_argument("action", choices=("record", "adopt", "list", "replay"))
+    decision_parser.add_argument("action", choices=("record", "adopt", "list", "replay", "memory"))
     decision_parser.add_argument("study_dir")
+    decision_parser.add_argument("--include-study", action="append", default=[],
+                                 help="memory: additional explicitly selected research workspace")
     decision_parser.add_argument("--chain", "--chain-id", dest="chain", default="", help="existing chain id, required for record")
     decision_parser.add_argument("--record-id", default="", help="replay/adopt one DecisionRecord id")
     decision_parser.add_argument("--version", type=int, help="replay a specific version")

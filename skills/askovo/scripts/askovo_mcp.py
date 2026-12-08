@@ -471,14 +471,15 @@ def _build_research_watch(arguments: dict[str, Any]) -> argparse.Namespace:
 
 def _build_decision(arguments: dict[str, Any]) -> argparse.Namespace:
     action = _string(arguments.get("action"), "action")
-    if action not in ("record", "adopt", "list", "replay"):
-        raise ValueError("action must be record, adopt, list or replay")
+    if action not in ("record", "adopt", "list", "replay", "memory"):
+        raise ValueError("action must be record, adopt, list, replay or memory")
     version = arguments.get("version")
     if version is not None and (not isinstance(version, int) or isinstance(version, bool) or version < 1):
         raise ValueError("version must be a positive integer")
     return _namespace(
         study_dir=_string(arguments.get("study_dir"), "study_dir"),
         action=action,
+        include_study=_string_list(arguments, "include_study") or [],
         chain=_optional_string(arguments, "chain") or "",
         record_id=_optional_string(arguments, "record_id") or "",
         version=version,
@@ -666,8 +667,8 @@ def _build_cost(arguments: dict[str, Any]) -> argparse.Namespace:
         study_dir=_string(arguments.get("study_dir"), "study_dir"),
         action=action,
         task=_optional_string(arguments, "task") or "",
-        minutes=int(arguments["minutes"]) if arguments.get("minutes") is not None else 0,
-        baseline_minutes=int(arguments["baseline_minutes"]) if arguments.get("baseline_minutes") is not None else None,
+        minutes=arguments.get("minutes"),
+        baseline_minutes=arguments.get("baseline_minutes"),
         note=_optional_string(arguments, "note") or "",
     )
 
@@ -754,6 +755,7 @@ def _build_method_check(arguments: dict[str, Any]) -> argparse.Namespace:
         domain=_optional_string(arguments, "domain") or "",
         stage=_optional_string(arguments, "stage") or "",
         decision_impact=_optional_string(arguments, "decision_impact") or "routine",
+        independent_review=_optional_string(arguments, "independent_review") or "",
         material_ref=_reference_objects(
             arguments, "material_ref", ("method_id", "study_dir", "record_id")),
         execution_receipt=_reference_objects(arguments, "execution_receipt", ("method_id", "path")),
@@ -1303,7 +1305,8 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "study_dir": {"type": "string"},
-                "action": {"enum": ["record", "adopt", "list", "replay"]},
+                "action": {"enum": ["record", "adopt", "list", "replay", "memory"]},
+                "include_study": {"type": "array", "items": {"type": "string"}},
                 "chain": {"type": "string", "description": "existing chain id; required for record"},
                 "record_id": {"type": "string"},
                 "version": {"type": "integer", "minimum": 1},
@@ -1378,6 +1381,7 @@ TOOLS: list[dict[str, Any]] = [
                 "domain": {"enum": ["software", "hardware", "consumer", "automotive", "mobile"]},
                 "stage": {"enum": ["discovery", "concept", "prototype", "validation", "pricing", "prelaunch", "postlaunch", "audit"]},
                 "decision_impact": {"enum": ["routine", "high"], "default": "routine"},
+                "independent_review": {"type": "string", "description": "Path to a named independent review receipt."},
                 "material_ref": {
                     "type": "array",
                     "items": {

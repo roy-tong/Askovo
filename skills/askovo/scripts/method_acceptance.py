@@ -671,7 +671,8 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
            domain: str = "", stage: str = "", decision_impact: str = "routine",
            material_refs: Optional[Sequence[Any]] = None,
            execution_receipts: Optional[Sequence[Any]] = None,
-           sufficiency: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+           sufficiency: Optional[Dict[str, Any]] = None,
+           independent_receipt: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """对宿主提交的方法选择给出一份可复核的接受/拒绝判定。"""
     catalog = sure_engine.methods()
     if sufficiency is not None and not isinstance(sufficiency, dict):
@@ -834,6 +835,30 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
             "execution": "只读核验已有材料/回执；不重新采集、不写源目录，也不升级任何需求判断为 validated",
         },
     }
+    if decision_impact == "high":
+        basis_bytes = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                                 separators=(",", ":")).encode("utf-8")
+        payload["independent_review_basis"] = "sha256:" + hashlib.sha256(basis_bytes).hexdigest()
+    if independent_receipt is not None:
+        if decision_impact != "high" or not isinstance(independent_receipt, dict):
+            raise ValueError("independent review receipt requires a high-impact method check")
+        if independent_receipt.get("basis") != payload["independent_review_basis"]:
+            raise ValueError("independent review receipt refers to a different method check")
+        reviewer = independent_receipt.get("reviewer")
+        researcher = independent_receipt.get("researcher")
+        if (not isinstance(reviewer, str) or not reviewer.strip() or
+                not isinstance(researcher, str) or not researcher.strip() or
+                reviewer.strip().casefold() == researcher.strip().casefold()):
+            raise ValueError("independent review requires distinct named researcher and reviewer")
+        decision = independent_receipt.get("decision")
+        note = independent_receipt.get("note")
+        if decision not in ("ACCEPTED", "REVISION_REQUIRED") or not isinstance(note, str) or not note.strip():
+            raise ValueError("independent review requires a decision and specific review note")
+        payload["independent_review"] = decision
+        payload["independent_review_receipt"] = {
+            "reviewer": reviewer.strip(), "researcher": researcher.strip(), "note": note.strip(),
+            "basis": payload["independent_review_basis"],
+        }
     return payload
 
 
@@ -894,6 +919,8 @@ def cli_method_check(args: Any) -> int:
                 "min_observed_units": int(units),
                 "basis": getattr(args, "sufficiency_basis", "") or "caller_declared",
             }
+        receipt_file = getattr(args, "independent_review", "")
+        receipt = json.loads(Path(receipt_file).expanduser().read_text(encoding="utf-8")) if receipt_file else None
         payload = assess(getattr(args, "question", "") or "",
                          methods=getattr(args, "method", None) or [],
                          reason=getattr(args, "reason", "") or "",
@@ -905,8 +932,8 @@ def cli_method_check(args: Any) -> int:
                          decision_impact=getattr(args, "decision_impact", "routine") or "routine",
                          material_refs=getattr(args, "material_ref", None) or [],
                          execution_receipts=getattr(args, "execution_receipt", None) or [],
-                         sufficiency=sufficiency)
-    except ValueError as exc:
+                         sufficiency=sufficiency, independent_receipt=receipt)
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     if getattr(args, "json", False):
