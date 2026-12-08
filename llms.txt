@@ -22,11 +22,8 @@ Askovo works independently. The host agent chooses the research path; Askovo sup
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.32.0
+<!--OVO:askovo-stable-->pipx install askovo==2.33.0
 askovo demo<!--/OVO:askovo-stable-->
-# Preview
-<!--OVO:askovo-preview-->pipx install askovo==2.32.0
-askovo demo<!--/OVO:askovo-preview-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 
 # Whole decision task; start is dry-run by default

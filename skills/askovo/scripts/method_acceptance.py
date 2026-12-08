@@ -32,6 +32,7 @@ import re
 import sqlite3
 import sys
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import quote
@@ -48,7 +49,8 @@ STATUSES = ("PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED")
 SEVERITY = {"FAIL": 0, "INDETERMINATE": 1, "UNCHECKED": 2, "EXPIRED": 3, "PASS": 4}
 BOUNDARY = (
     "结构有效性、执行就绪、宿主语义判断与独立复核是四个维度；"
-    "高影响决策的独立复核要求不会被结构 PASS 替代"
+    "高影响决策的独立复核要求不会被结构 PASS 替代。"
+    "独立复核收据是具名声明与程序性隔离，不验证真实身份、组织关系或利益冲突"
 )
 REASON_RULE = (
     "references/method-selection.md 第 7 条：宿主可以覆盖默认方法，但必须给出理由并记录在案"
@@ -846,26 +848,88 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
             raise ValueError("independent review receipt refers to a different method check")
         reviewer = independent_receipt.get("reviewer")
         researcher = independent_receipt.get("researcher")
+        reviewer_role = independent_receipt.get("reviewer_role")
+        researcher_role = independent_receipt.get("researcher_role")
+        conflict_statement = independent_receipt.get("conflict_statement")
+        access_scope = independent_receipt.get("access_scope")
+        reviewed_at = independent_receipt.get("reviewed_at")
         if (not isinstance(reviewer, str) or not reviewer.strip() or
                 not isinstance(researcher, str) or not researcher.strip() or
                 reviewer.strip().casefold() == researcher.strip().casefold()):
             raise ValueError("independent review requires distinct named researcher and reviewer")
+        if not all(isinstance(value, str) and value.strip()
+                   for value in (reviewer_role, researcher_role)):
+            raise ValueError("independent review requires named reviewer and researcher roles")
+        if not isinstance(conflict_statement, str) or not conflict_statement.strip():
+            raise ValueError("independent review requires an explicit conflict-of-interest statement")
+        if (not isinstance(access_scope, list) or not access_scope
+                or not all(isinstance(item, str) and item.strip() for item in access_scope)):
+            raise ValueError("independent review requires the materials the reviewer actually accessed")
+        try:
+            stamp = datetime.fromisoformat(str(reviewed_at).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            raise ValueError("independent review requires a timezone-aware reviewed_at timestamp")
+        if stamp.tzinfo is None:
+            raise ValueError("independent review requires a timezone-aware reviewed_at timestamp")
         decision = independent_receipt.get("decision")
         note = independent_receipt.get("note")
         if decision not in ("ACCEPTED", "REVISION_REQUIRED") or not isinstance(note, str) or not note.strip():
             raise ValueError("independent review requires a decision and specific review note")
+        reviewer_org = independent_receipt.get("reviewer_org")
+        researcher_org = independent_receipt.get("researcher_org")
+        for value, label in ((reviewer_org, "reviewer_org"), (researcher_org, "researcher_org")):
+            if value is not None and not isinstance(value, str):
+                raise ValueError("independent review %s must be a string when provided" % label)
         payload["independent_review"] = decision
+        payload["independence"] = {
+            "basis": "named_attestation",
+            "identity_verified": False,
+            "reviewer_role": reviewer_role.strip(),
+            "researcher_role": researcher_role.strip(),
+            "reviewer_org": (reviewer_org or "").strip(),
+            "researcher_org": (researcher_org or "").strip(),
+            "same_org": bool(reviewer_org and researcher_org
+                             and reviewer_org.strip().casefold()
+                             == researcher_org.strip().casefold()),
+            "conflict_statement": conflict_statement.strip(),
+            "access_scope": [item.strip() for item in access_scope],
+            "reviewed_at": stamp.isoformat(),
+        }
         payload["independent_review_receipt"] = {
             "reviewer": reviewer.strip(), "researcher": researcher.strip(), "note": note.strip(),
             "basis": payload["independent_review_basis"],
         }
+    pending_review = (decision_impact == "high"
+                      and payload["independent_review"] != "ACCEPTED")
+    blockers = []
+    if overall == "FAIL":
+        blockers.append("structural_failure")
+    if execution_readiness != "READY":
+        blockers.append("execution_not_ready")
+    if pending_review:
+        blockers.append("independent_review_" + str(payload["independent_review"]).lower())
+    payload["decision_ready"] = not blockers
+    payload["decision_blockers"] = blockers
     return payload
 
 
 def render(payload: Dict[str, Any]) -> str:
     lines = ["方法选择校验：%s" % (payload["research_question"] or "-"),
              "  结构状态：%s" % payload["status"],
-             "  执行就绪：%s" % payload["execution_readiness"]]
+             "  执行就绪：%s" % payload["execution_readiness"],
+             "  决策就绪：%s｜独立复核：%s" % (
+                 "READY" if payload.get("decision_ready") else "NOT_READY",
+                 payload.get("independent_review"))]
+    if (payload.get("decision_impact") == "high"
+            and payload.get("independent_review") != "ACCEPTED"):
+        lines.append("  注意：独立复核未完成，执行就绪不等于决策获批")
+    independence = payload.get("independence") or {}
+    if independence:
+        lines.append("  复核角色：%s / %s｜利益声明：%s" % (
+            independence.get("reviewer_role"), independence.get("researcher_role"),
+            independence.get("conflict_statement")))
+        lines.append("  复核材料：%s｜身份核验：未执行（具名声明）" % (
+            "、".join(independence.get("access_scope") or [])))
     stages = payload.get("stages") or {}
     if stages:
         lines.append("  阶段：适用 %s｜启动条件 %s｜已观察 %s｜材料充分 %s｜决策交付 %s" % (

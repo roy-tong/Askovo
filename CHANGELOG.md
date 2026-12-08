@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.33.0 — 2026-12-09
+
+### Changed
+
+- High-impact method checks now keep execution readiness and decision readiness separate. `decision_ready` stays false until the independent review is `ACCEPTED`, and `decision_blockers` names the pending review.
+- Independent review receipts now require reviewer and researcher roles, an explicit conflict-of-interest statement, the materials actually accessed and a timezone-aware timestamp. This is a named attestation and procedural separation; it does not verify real-world identity, org relations or conflicts.
+
+### Verification
+
+- The full offline suite passes (1259 tests, 2 skipped). No external collection, evidence promotion or decision approval is claimed by this release.
+
 ## 2.32.0 — 2026-12-08
 
 ### Added
