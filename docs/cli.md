@@ -102,7 +102,7 @@ askovo method-check "是否已有访谈材料" --method discovery-interview --re
 - `--material-ref METHOD_ID STUDY_DIR RECORD_ID` 可重复：只读检查方法绑定的导入记录及非空 raw bytes，或采集记录及其 manifest。
 - `--execution-receipt METHOD_ID PATH` 可重复：只读检查非空 collection manifest + raw JSONL，或 survey / landing / prototype / diary 运行目录。每个提交方法必须有独立、非空、方法绑定的材料或回执；缺失、空运行、格式错误、跨方法绑定/复用都不能得到 `READY`。
 - 核验不重跑外部采集、不访问网络、不写源/证据/运行目录、不提升证据等级。`semantic_fit=HOST_JUDGED`；高影响决策的 `independent_review=PENDING` 与结构、执行状态分开。`decision_ready` 只有在结构通过、执行就绪且高影响复核为 `ACCEPTED` 时才为真；`decision_blockers` 会列出 `independent_review_pending`。
-- `--independent-review FILE` 收据必须绑定当前方法检查 SHA-256，并声明具名 `reviewer` / `researcher`、双方角色、利益冲突声明、实际访问材料和带时区的 `reviewed_at`。这是具名声明与程序性隔离，不验证真实身份、组织关系或利益冲突；`independence.identity_verified` 恒为 false。
+- `--independent-review FILE` 收据必须绑定当前方法检查 SHA-256，并声明具名 `reviewer` / `researcher`、双方角色、利益冲突声明、实际访问材料和带时区的 `reviewed_at`。这是具名声明与程序性隔离，不验证真实身份、组织关系或利益冲突；`independence.identity_verified` 恒为 false；`org_relation` 区分 `SAME_ORG` / `DIFFERENT_ORG` / `UNKNOWN`（组织未填时不得当成不同组织）。复核基础同时绑定材料/回执的原始文件 SHA-256、记录 SHA-256、collection manifest SHA-256 或 runtime spec/DB SHA-256。
 - MCP 工具 `askovo_method_check` 使用同名数组参数 `method` / `have` / `claim` / `alternate`，`material_ref` 项为 `{method_id, study_dir, record_id}`，`execution_receipt` 项为 `{method_id, path}`，并调用同一个 CLI 实现。
 
 ## mode
