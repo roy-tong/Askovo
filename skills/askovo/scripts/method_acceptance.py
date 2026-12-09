@@ -160,6 +160,12 @@ def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
     return rows
 
 
+def _file_sha256(path: Path) -> str:
+    if not path.is_file() or path.stat().st_size <= 0:
+        return ""
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def _raw_path(value: Any, base: Path) -> Path:
     path = Path(str(value or "")).expanduser()
     return path if path.is_absolute() else base / path
@@ -243,9 +249,12 @@ def _verify_collection(method_id: str, path: Path,
         return _verification_result(method_id, kind, "UNCHECKED",
                                     "collection manifest cannot be verified: %s" % str(exc)[:160],
                                     receipt=str(path))
-    return _verification_result(method_id, kind, "PASS",
-                                "collection run identity and qualifying raw source content verified",
-                                observed_count=len(qualifying), receipt=str(path))
+    return _verification_result(
+        method_id, kind, "PASS",
+        "collection run identity and qualifying raw source content verified",
+        observed_count=len(qualifying), receipt=str(path),
+        manifest_sha256=_file_sha256(path),
+        raw_sha256=_file_sha256(collection["raw_path"]))
 
 
 def _import_raw_problem(record: Dict[str, Any], raw_path: Path) -> str:
@@ -392,7 +401,10 @@ def _verify_material(method_id: str, study_dir: str, record_id: str,
             return _verification_result(
                 method_id, "imported_record", "PASS",
                 "binary document hash and parsed content verified",
-                observed_count=1, **base, **extra)
+                observed_count=1, **base, **extra,
+                record_sha256="sha256:" + hashlib.sha256(
+                    json.dumps(record, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":")).encode("utf-8")).hexdigest())
         raw_problem = _import_raw_problem(record, raw_path)
         if raw_problem:
             return _verification_result(method_id, "imported_record", "UNCHECKED",
@@ -400,9 +412,14 @@ def _verify_material(method_id: str, study_dir: str, record_id: str,
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
         return _verification_result(method_id, "material", "UNCHECKED",
                                     "material cannot be verified: %s" % str(exc)[:160], **base)
-    return _verification_result(method_id, "imported_record", "PASS",
-                                "method-bound imported record and raw bytes verified",
-                                observed_count=1, **base)
+    return _verification_result(
+        method_id, "imported_record", "PASS",
+        "method-bound imported record and raw bytes verified",
+        observed_count=1, **base,
+        record_sha256="sha256:" + hashlib.sha256(
+            json.dumps(record, ensure_ascii=False, sort_keys=True,
+                       separators=(",", ":")).encode("utf-8")).hexdigest(),
+        raw_sha256=_file_sha256(raw_path))
 
 
 def _read_only_connection(path: Path) -> sqlite3.Connection:
@@ -452,9 +469,12 @@ def _verify_runtime(method_id: str, path: Path) -> Dict[str, Any]:
         return _verification_result(method_id, kind, "UNCHECKED",
                                     "execution run cannot be verified: %s" % str(exc)[:160],
                                     receipt=str(path))
-    return _verification_result(method_id, kind, "PASS",
-                                "registered run and non-empty observed execution verified",
-                                observed_count=count, receipt=str(path))
+    return _verification_result(
+        method_id, kind, "PASS",
+        "registered run and non-empty observed execution verified",
+        observed_count=count, receipt=str(path),
+        spec_sha256=_file_sha256(root / runtime.SPEC_NAME),
+        db_sha256=_file_sha256(root / runtime.DB_NAME))
 
 
 def _verify_execution(method_id: str, receipt: str) -> Dict[str, Any]:
@@ -837,6 +857,24 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
             "execution": "只读核验已有材料/回执；不重新采集、不写源目录，也不升级任何需求判断为 validated",
         },
     }
+    bindings = []
+    for row in rows:
+        verification = row.get("verification") or {}
+        for group in ("material_refs", "execution_receipts"):
+            for item in verification.get(group) or []:
+                hashes = {key: value for key, value in item.items()
+                          if key.endswith("_sha256") and value}
+                if hashes:
+                    bindings.append({
+                        "method_id": row.get("method_id"),
+                        "kind": item.get("kind"),
+                        "study_dir": item.get("study_dir", ""),
+                        "record_id": item.get("record_id", ""),
+                        "receipt": item.get("receipt", ""),
+                        "hashes": hashes,
+                    })
+    payload["evidence_binding"] = bindings
+
     if decision_impact == "high":
         basis_bytes = json.dumps(payload, ensure_ascii=False, sort_keys=True,
                                  separators=(",", ":")).encode("utf-8")
@@ -880,17 +918,23 @@ def assess(question: str = "", *, methods: Optional[Sequence[str]] = None,
         for value, label in ((reviewer_org, "reviewer_org"), (researcher_org, "researcher_org")):
             if value is not None and not isinstance(value, str):
                 raise ValueError("independent review %s must be a string when provided" % label)
+        reviewer_org_text = (reviewer_org or "").strip()
+        researcher_org_text = (researcher_org or "").strip()
+        if not reviewer_org_text or not researcher_org_text:
+            org_relation = "UNKNOWN"
+        elif reviewer_org_text.casefold() == researcher_org_text.casefold():
+            org_relation = "SAME_ORG"
+        else:
+            org_relation = "DIFFERENT_ORG"
         payload["independent_review"] = decision
         payload["independence"] = {
             "basis": "named_attestation",
             "identity_verified": False,
             "reviewer_role": reviewer_role.strip(),
             "researcher_role": researcher_role.strip(),
-            "reviewer_org": (reviewer_org or "").strip(),
-            "researcher_org": (researcher_org or "").strip(),
-            "same_org": bool(reviewer_org and researcher_org
-                             and reviewer_org.strip().casefold()
-                             == researcher_org.strip().casefold()),
+            "reviewer_org": reviewer_org_text,
+            "researcher_org": researcher_org_text,
+            "org_relation": org_relation,
             "conflict_statement": conflict_statement.strip(),
             "access_scope": [item.strip() for item in access_scope],
             "reviewed_at": stamp.isoformat(),
@@ -925,9 +969,9 @@ def render(payload: Dict[str, Any]) -> str:
         lines.append("  注意：独立复核未完成，执行就绪不等于决策获批")
     independence = payload.get("independence") or {}
     if independence:
-        lines.append("  复核角色：%s / %s｜利益声明：%s" % (
+        lines.append("  复核角色：%s / %s｜组织关系：%s｜利益声明：%s" % (
             independence.get("reviewer_role"), independence.get("researcher_role"),
-            independence.get("conflict_statement")))
+            independence.get("org_relation"), independence.get("conflict_statement")))
         lines.append("  复核材料：%s｜身份核验：未执行（具名声明）" % (
             "、".join(independence.get("access_scope") or [])))
     stages = payload.get("stages") or {}

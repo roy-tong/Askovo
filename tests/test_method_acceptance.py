@@ -62,6 +62,7 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual("ACCEPTED", reviewed["independent_review"])
         self.assertFalse(reviewed["independence"]["identity_verified"])
         self.assertEqual("named_attestation", reviewed["independence"]["basis"])
+        self.assertEqual("DIFFERENT_ORG", reviewed["independence"]["org_relation"])
         self.assertEqual(pending["execution_readiness"], reviewed["execution_readiness"])
         with self.assertRaisesRegex(ValueError, "different method check"):
             method_acceptance.assess("Changed question", independent_receipt=receipt, **options)
@@ -84,6 +85,11 @@ class MethodAcceptanceTests(unittest.TestCase):
             method_acceptance.assess(
                 "What do users choose?",
                 independent_receipt=dict(receipt, reviewed_at="2026-12-09T10:00:00"), **options)
+        unknown_org = method_acceptance.assess(
+            "What do users choose?",
+            independent_receipt={key: value for key, value in receipt.items()
+                                 if key not in ("reviewer_org", "researcher_org")}, **options)
+        self.assertEqual("UNKNOWN", unknown_org["independence"]["org_relation"])
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -313,6 +319,27 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual("PASS", payload["structural_validity"])
         self.assertEqual("NOT_READY", payload["execution_readiness"])
         self.assertEqual("PENDING", payload["independent_review"])
+
+    def test_independent_review_basis_binds_raw_evidence_hashes(self):
+        study = self.make_import()
+        first = method_acceptance.assess(
+            "访谈是否发生", methods=["discovery-interview"],
+            reason="fixture", have=["participants_or_responses"],
+            material_refs=[("discovery-interview", str(study), "R1")],
+            decision_impact="high")
+        self.assertTrue(first["evidence_binding"])
+        hashes = first["evidence_binding"][0]["hashes"]
+        self.assertIn("record_sha256", hashes)
+        self.assertIn("raw_sha256", hashes)
+        raw = next((study / "02-data" / "raw").glob("*.jsonl"))
+        raw.write_text(raw.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        second = method_acceptance.assess(
+            "访谈是否发生", methods=["discovery-interview"],
+            reason="fixture", have=["participants_or_responses"],
+            material_refs=[("discovery-interview", str(study), "R1")],
+            decision_impact="high")
+        self.assertNotEqual(first["independent_review_basis"],
+                            second["independent_review_basis"])
 
     def test_semantic_fit_is_never_passed_by_structure(self):
         payload = method_acceptance.assess(
@@ -793,6 +820,8 @@ class MethodAcceptanceTests(unittest.TestCase):
         self.assertEqual("PENDING", payload["independent_review"])
         self.assertFalse(payload["decision_ready"])
         self.assertIn("independent_review_pending", payload["decision_blockers"])
+        self.assertTrue(payload["evidence_binding"])
+        self.assertTrue(all(item["hashes"] for item in payload["evidence_binding"]))
 
     def test_malformed_paths_and_refs_are_not_ready_without_mutating_inputs(self):
         malformed = self.root / "malformed.json"
