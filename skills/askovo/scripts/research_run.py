@@ -30,12 +30,18 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List
 
 import sure_engine
+
+try:  # optional family telemetry; never required for research
+    import ovo_telemetry_bridge as telemetry_mod
+except ImportError:  # pragma: no cover
+    telemetry_mod = None
 
 STATE_RELATIVE = Path("04-findings/research-run.json")
 REASONING_RELATIVE = Path("04-findings/product-reasoning.json")
@@ -193,6 +199,12 @@ def _prepare(study_dir: Path, actions_path: Path, *, reset: bool = False) -> Dic
         return old
     path.parent.mkdir(parents=True, exist_ok=True)
     _save(path, state)
+    if telemetry_mod is not None:
+        telemetry_mod.emit(
+            "task.started", task_id=state.get("run_id"), run_id=state.get("run_id"),
+            status="pending", product_event="research.task.created",
+            details={"phase": "planned", "action_count": len(state.get("actions") or []),
+                     "mode": "delegated"})
     return state
 
 
@@ -236,6 +248,11 @@ def _authorize(study_dir: Path, *, by: str) -> Dict[str, Any]:
     }
     state["status"] = "authorized"
     _save(state_path(study_dir), state)
+    if telemetry_mod is not None:
+        telemetry_mod.emit(
+            "capability.completed", task_id=state.get("run_id"), run_id=state.get("run_id"),
+            status="completed", product_event="research.authorized",
+            details={"phase": "authorized", "authorization_scope": "all_actions"})
     return state
 
 
@@ -281,7 +298,12 @@ def _run_lock(study_dir):
 
 def run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[str, Any]:
     with _run_lock(study_dir):
-        return _run(study_dir, max_steps=max_steps, analyze=analyze)
+        state = load_state(study_dir)
+        run_id = state.get("run_id")
+        if telemetry_mod is None:
+            return _run(study_dir, max_steps=max_steps, analyze=analyze)
+        with telemetry_mod.bind(task_id=run_id, run_id=run_id):
+            return _run(study_dir, max_steps=max_steps, analyze=analyze)
 
 
 def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[str, Any]:
@@ -302,6 +324,14 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
         action["state"] = "running"
         state["status"] = "running"
         _save(state_path(study_dir), state)
+        started = time.monotonic()
+        if telemetry_mod is not None:
+            telemetry_mod.emit(
+                "capability.invoked", task_id=state.get("run_id"),
+                run_id=state.get("run_id"), status="pending",
+                product_event="research.collection.started",
+                details={"platform_type": str(action.get("platform") or "unknown"),
+                         "stage_id": "collection"})
         try:
             kwargs = {
                 "study_dir": Path(study_dir),
@@ -318,8 +348,18 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
             action["state"] = "blocked"
             action["result"] = {"status": "error", "reason": "%s: %s" % (type(exc).__name__, exc)}
             state["status"] = "blocked"
+            if telemetry_mod is not None:
+                telemetry_mod.emit(
+                    "capability.failed", task_id=state.get("run_id"),
+                    run_id=state.get("run_id"), status="failed",
+                    duration_ms=int((time.monotonic() - started) * 1000),
+                    error_code=type(exc).__name__,
+                    product_event="research.collection.blocked",
+                    details={"platform_type": str(action.get("platform") or "unknown"),
+                             "stage_id": "collection", "reason_code": "collection_error"})
             break
         action["result"] = result
+        duration_ms = int((time.monotonic() - started) * 1000)
         if result.get("status") in SUCCESS:
             action["state"] = "completed"
             state["budget"]["used_records"] = int(state["budget"].get("used_records", 0)) + int(
@@ -327,21 +367,64 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
             new_records += int(result.get("records", 0) or 0)
             completed += 1
             _save(state_path(study_dir), state)
+            if telemetry_mod is not None:
+                telemetry_mod.emit(
+                    "capability.completed", task_id=state.get("run_id"),
+                    run_id=state.get("run_id"), status="completed",
+                    duration_ms=duration_ms, product_event="research.collection.completed",
+                    details={"platform_type": str(action.get("platform") or "unknown"),
+                             "stage_id": "collection",
+                             "record_count": int(result.get("records", 0) or 0),
+                             "record_count_bucket": telemetry_mod.bucket(result.get("records"))})
         elif result.get("status") == "planned":
             action["state"] = "blocked"
             state["status"] = "blocked"
+            if telemetry_mod is not None:
+                telemetry_mod.emit(
+                    "capability.blocked", task_id=state.get("run_id"),
+                    run_id=state.get("run_id"), status="blocked",
+                    duration_ms=duration_ms, error_code="collection_planned",
+                    product_event="research.collection.blocked",
+                    details={"platform_type": str(action.get("platform") or "unknown"),
+                             "stage_id": "collection", "reason_code": "not_executed"})
             break
         else:
             action["state"] = "blocked"
             state["status"] = "blocked"
+            if telemetry_mod is not None:
+                telemetry_mod.emit(
+                    "capability.blocked", task_id=state.get("run_id"),
+                    run_id=state.get("run_id"), status="blocked",
+                    duration_ms=duration_ms,
+                    error_code=str(result.get("status") or "blocked"),
+                    product_event="research.collection.blocked",
+                    details={"platform_type": str(action.get("platform") or "unknown"),
+                             "stage_id": "collection", "reason_code": "collection_blocked"})
             break
     if all(a.get("state") == "completed" for a in state.get("actions") or []):
         state["status"] = "completed"
     _save(state_path(study_dir), state)
+    if telemetry_mod is not None and state.get("status") in ("completed", "blocked"):
+        terminal = "task.delivered" if state.get("status") == "completed" else "task.blocked"
+        telemetry_mod.emit(
+            terminal, task_id=state.get("run_id"), run_id=state.get("run_id"),
+            status=("completed" if state.get("status") == "completed" else "blocked"),
+            product_event="research.run.terminal",
+            details={"action_count": len(state.get("actions") or []),
+                     "record_count": int((state.get("budget") or {}).get("used_records", 0)),
+                     "record_count_bucket": telemetry_mod.bucket(
+                         (state.get("budget") or {}).get("used_records"))})
     analysis = None
     if analyze and any(a.get("state") == "completed" for a in state.get("actions") or []):
         analysis = sure_engine.analyze_study(Path(study_dir), None)
         state["analysis"] = analysis
+        if telemetry_mod is not None:
+            telemetry_mod.emit(
+                "capability.completed", task_id=state.get("run_id"),
+                run_id=state.get("run_id"), status="completed",
+                product_event="research.analysis.completed",
+                details={"phase": "analysis", "record_count_bucket": telemetry_mod.bucket(
+                    new_records)})
     state["updated_at"] = _now()
     _save(state_path(study_dir), state)
     return {"state": state, "analysis": analysis, "new_records": new_records}

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.34.0 — 2026-12-10
+
+### Added
+
+- Research runs emit the shared `ovo.capability-usage/2` contract at plan, authorization, per-source collection and terminal state. Task identity and trace context come from the existing research-run state; free-text queries and source URLs are never uploaded.
+- The optional adapter finds the family SDK beside a checkout or in an installed package, and degrades to a no-op with a reason when it is absent. MCP `initialize` records `clientInfo` as declared host identity, never as authentication.
+
+### Verification
+
+- `tests.test_research_run`: 8 passed. The full suite passes (1260 tests, 2 skipped).
+
 ## 2.33.0 — 2026-12-09
 
 ### Changed
