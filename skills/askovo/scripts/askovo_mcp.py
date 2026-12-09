@@ -15,6 +15,11 @@ tool error).
 from __future__ import annotations
 
 import argparse
+
+try:  # optional family telemetry; never required for MCP
+    import ovo_telemetry_bridge as _telemetry_bridge
+except ImportError:  # pragma: no cover
+    _telemetry_bridge = None
 import contextlib
 import importlib.util
 import io
@@ -1839,6 +1844,8 @@ def _handle_request(message: dict[str, Any]) -> str:
     params = message.get("params") if isinstance(message.get("params"), dict) else {}
 
     if method == "initialize":
+        if _telemetry_bridge is not None:
+            _telemetry_bridge.note_host(params.get("clientInfo"))
         requested = str(params.get("protocolVersion", DEFAULT_PROTOCOL_VERSION))
         version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else DEFAULT_PROTOCOL_VERSION
         return _jsonrpc_result(
@@ -1926,6 +1933,11 @@ def serve(stream_in: Any, stream_out: Any) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if _telemetry_bridge is not None:
+        _telemetry_bridge.set_entrypoint("mcp")
+        _telemetry_bridge.emit("product.invoked", status="pending",
+                               product_event="mcp.server.started",
+                               details={"phase": "startup"})
     parser = argparse.ArgumentParser(
         prog="askovo-mcp",
         description="Askovo product research MCP server (stdio, standard library only).",
