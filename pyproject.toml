@@ -28,6 +28,9 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+telemetry = ["ovo-lab>=0.17.0"]
+
 [project.urls]
 Homepage = "https://roy-tong.github.io/Askovo/"
 Repository = "https://github.com/roy-tong/Askovo"

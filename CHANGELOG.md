@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.35.0 — 2026-12-10
+
+### Added
+
+- Research runs emit `research.run.partial`, decision reviews emit `research.decision.reviewed`, owner adoption emits `research.decision.adopted`, and watch ticks emit `research.monitoring.updated`.
+- Each research action runs inside its own telemetry span; MCP `tools/call` emits a per-invocation started/completed/failed pair.
+
+### Verification
+
+- `tests.test_research_run`, `tests.test_research_watch` and `tests.test_decision_review`: 25 passed.
 ## 2.34.0 — 2026-12-10
 
 ### Added

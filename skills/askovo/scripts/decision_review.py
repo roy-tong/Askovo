@@ -14,6 +14,11 @@ import copy
 import csv
 import hashlib
 import json
+
+try:
+    import ovo_telemetry_bridge as _telemetry
+except ImportError:  # pragma: no cover
+    _telemetry = None
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -910,6 +915,13 @@ def record_decision(
         )
     else:
         result["chain_status_unchanged"] = chain.get("status")
+    if _telemetry is not None:
+        _telemetry.emit("capability.completed", status="completed",
+                        product_event="research.decision.reviewed",
+                        task_id=_telemetry.safe_id(record.get("chain_id") or record_id),
+                        run_id=_telemetry.safe_id(record.get("chain_id") or record_id),
+                        product_status=str(result.get("status") or "recorded"),
+                        details={"phase": "decision", "stage_id": "decision_review"})
     return result
 
 
@@ -987,6 +999,13 @@ def adopt_decision(
     }
     adoptions.append(receipt)
     reasoning_path.write_text(json.dumps(reasoning, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if _telemetry is not None:
+        _telemetry.emit("delivery.accepted", status="completed",
+                        product_event="research.decision.adopted",
+                        task_id=_telemetry.safe_id(record_id),
+                        run_id=_telemetry.safe_id(record_id),
+                        product_status="adopted",
+                        details={"phase": "adoption", "stage_id": "decision_adoption"})
     return {
         "status": "adopted",
         "adoption": receipt,
