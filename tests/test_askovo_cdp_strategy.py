@@ -52,6 +52,27 @@ def load_registry() -> dict:
     return json.loads((ASSETS / "platform-field-notes.json").read_text(encoding="utf-8"))
 
 
+class SharedBotwallVocabularyTest(unittest.TestCase):
+    def test_every_shared_marker_is_recognised(self):
+        import importlib
+        import os
+
+        try:
+            shared = importlib.import_module("ovo_runtime.browser")
+        except ImportError:
+            root = Path(os.environ.get("OVO_LAB_HOME") or (ROOT.parent / "ovo-lab"))
+            if not (root / "ovo_runtime" / "browser.py").is_file():
+                self.skipTest("ovo-lab not present")
+            sys.path.insert(0, str(root))
+            shared = importlib.import_module("ovo_runtime.browser")
+        for marker in shared.BOTWALL_TEXTS:
+            with self.subTest(marker=marker):
+                self.assertTrue(
+                    cdp_strategy.CHALLENGE_TEXT.search(marker)
+                    or cdp_strategy.CHALLENGE_TITLE.search(marker),
+                    "shared botwall marker is not recognised: %s" % marker)
+
+
 class PolicyRegistryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.registry = load_registry()

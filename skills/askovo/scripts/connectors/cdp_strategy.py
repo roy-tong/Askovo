@@ -94,7 +94,8 @@ CHALLENGE_TEXT = re.compile(
 )
 CHALLENGE_TITLE = re.compile(
     r"just a moment|attention required|checking your browser|verify you are human|"
-    r"access denied|cloudflare",
+    r"access denied|cloudflare|unusual traffic|are you a robot|captcha|"
+    r"请完成安全验证|访问行为异常|安全验证|人机验证",
     re.I,
 )
 NOT_FOUND_TITLE_MARKERS = (
