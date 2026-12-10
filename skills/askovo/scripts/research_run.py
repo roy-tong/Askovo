@@ -438,6 +438,12 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
                 product_event="research.analysis.completed",
                 details={"phase": "analysis", "record_count_bucket": telemetry_mod.bucket(
                     new_records)})
+            telemetry_mod.emit(
+                "capability.completed", task_id=state.get("run_id"),
+                run_id=state.get("run_id"), status="completed",
+                product_event="research.evidence.assessed",
+                details={"phase": "evidence", "stage_id": "analysis",
+                         "record_count_bucket": telemetry_mod.bucket(new_records)})
     state["updated_at"] = _now()
     _save(state_path(study_dir), state)
     return {"state": state, "analysis": analysis, "new_records": new_records}
