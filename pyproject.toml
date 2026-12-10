@@ -26,7 +26,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Information Analysis",
   "Topic :: Utilities",
 ]
-dependencies = []
+dependencies = ["ovo-lab>=0.17.0"]
 
 [project.optional-dependencies]
 telemetry = ["ovo-lab>=0.17.0"]
