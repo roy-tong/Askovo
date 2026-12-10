@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.35.1 — 2026-12-10
+
+### Added
+
+- Research analysis now emits a separate `research.evidence.assessed` event alongside the analysis completion.
+
+### Verification
+
+- `tests.test_research_run`: 8 passed.
 ## 2.35.0 — 2026-12-10
 
 ### Added
