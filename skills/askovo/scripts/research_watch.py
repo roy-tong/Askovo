@@ -8,6 +8,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+
+try:
+    import ovo_telemetry_bridge as _telemetry
+except ImportError:  # pragma: no cover
+    _telemetry = None
 import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -273,6 +278,13 @@ def run_due(study_dir: Path, *, watch_id: str = "",
         if event_payload:
             txn.add(notification_outbox.OUTBOX_RELATIVE, event_payload, mode="append")
         txn.commit()
+    if _telemetry is not None:
+        _telemetry.emit("capability.completed",
+                        status="completed" if all(run["status"] == "completed" for run in runs) else "failed",
+                        product_event="research.monitoring.updated",
+                        details={"phase": "monitoring", "stage_id": "watch",
+                                 "record_count": int(sum(int(run.get("new_source_records_collected") or 0) for run in runs)),
+                                 "record_count_bucket": _telemetry.bucket(sum(int(run.get("new_source_records_collected") or 0) for run in runs))})
     return {
         "schema": SCHEMA,
         "status": "completed" if all(run["status"] == "completed" for run in runs) else "failed",

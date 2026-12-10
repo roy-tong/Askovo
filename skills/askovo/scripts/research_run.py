@@ -343,7 +343,11 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
                 "url": action.get("url"),
                 "ack_terms": bool(action.get("ack_terms")),
             }
-            result = sure_engine.collect_platform(**kwargs)
+            if telemetry_mod is not None:
+                with telemetry_mod.span("research.action", emit=False):
+                    result = sure_engine.collect_platform(**kwargs)
+            else:
+                result = sure_engine.collect_platform(**kwargs)
         except Exception as exc:  # surface the exact failure in the run ledger
             action["state"] = "blocked"
             action["result"] = {"status": "error", "reason": "%s: %s" % (type(exc).__name__, exc)}
@@ -404,6 +408,15 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
     if all(a.get("state") == "completed" for a in state.get("actions") or []):
         state["status"] = "completed"
     _save(state_path(study_dir), state)
+    if telemetry_mod is not None and state.get("status") not in ("completed", "blocked"):
+        pending = [a for a in state.get("actions") or [] if a.get("state") != "completed"]
+        if pending:
+            telemetry_mod.emit(
+                "task.started", task_id=state.get("run_id"), run_id=state.get("run_id"),
+                status="pending", product_status="partial",
+                product_event="research.run.partial",
+                details={"action_count": len(pending), "phase": "partial",
+                         "stage_id": "research"})
     if telemetry_mod is not None and state.get("status") in ("completed", "blocked"):
         terminal = "task.delivered" if state.get("status") == "completed" else "task.blocked"
         telemetry_mod.emit(
