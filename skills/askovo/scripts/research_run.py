@@ -325,11 +325,12 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
         state["status"] = "running"
         _save(state_path(study_dir), state)
         started = time.monotonic()
+        attempt_id = telemetry_mod.new_attempt_id() if telemetry_mod is not None else None
         if telemetry_mod is not None:
             telemetry_mod.emit(
                 "capability.invoked", task_id=state.get("run_id"),
                 run_id=state.get("run_id"), status="pending",
-                product_event="research.collection.started",
+                product_event="research.collection.started", attempt_id=attempt_id,
                 details={"platform_type": str(action.get("platform") or "unknown"),
                          "stage_id": "collection"})
         try:
@@ -358,7 +359,7 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
                     run_id=state.get("run_id"), status="failed",
                     duration_ms=int((time.monotonic() - started) * 1000),
                     error_code=type(exc).__name__,
-                    product_event="research.collection.blocked",
+                    product_event="research.collection.blocked", attempt_id=attempt_id,
                     details={"platform_type": str(action.get("platform") or "unknown"),
                              "stage_id": "collection", "reason_code": "collection_error"})
             break
@@ -375,7 +376,7 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
                 telemetry_mod.emit(
                     "capability.completed", task_id=state.get("run_id"),
                     run_id=state.get("run_id"), status="completed",
-                    duration_ms=duration_ms, product_event="research.collection.completed",
+                    duration_ms=duration_ms, product_event="research.collection.completed", attempt_id=attempt_id,
                     details={"platform_type": str(action.get("platform") or "unknown"),
                              "stage_id": "collection",
                              "record_count": int(result.get("records", 0) or 0),
@@ -388,7 +389,7 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
                     "capability.blocked", task_id=state.get("run_id"),
                     run_id=state.get("run_id"), status="blocked",
                     duration_ms=duration_ms, error_code="collection_planned",
-                    product_event="research.collection.blocked",
+                    product_event="research.collection.blocked", attempt_id=attempt_id,
                     details={"platform_type": str(action.get("platform") or "unknown"),
                              "stage_id": "collection", "reason_code": "not_executed"})
             break
@@ -401,7 +402,7 @@ def _run(study_dir: Path, *, max_steps: int = 1, analyze: bool = False) -> Dict[
                     run_id=state.get("run_id"), status="blocked",
                     duration_ms=duration_ms,
                     error_code=str(result.get("status") or "blocked"),
-                    product_event="research.collection.blocked",
+                    product_event="research.collection.blocked", attempt_id=attempt_id,
                     details={"platform_type": str(action.get("platform") or "unknown"),
                              "stage_id": "collection", "reason_code": "collection_blocked"})
             break

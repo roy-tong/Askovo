@@ -1868,9 +1868,10 @@ def _handle_request(message: dict[str, Any]) -> str:
         if not isinstance(arguments, dict):
             arguments = {}
         started = time.monotonic()
+        attempt_id = _telemetry_bridge.new_attempt_id() if _telemetry_bridge is not None else None
         if _telemetry_bridge is not None:
-            _telemetry_bridge.emit("product.invoked", status="pending",
-                                   product_event="mcp.tool.started",
+            _telemetry_bridge.emit("capability.invoked", status="pending",
+                                   product_event="mcp.tool.started", attempt_id=attempt_id,
                                    details={"phase": "tool", "intent": name})
         try:
             payload = _run_tool(name, arguments)
@@ -1879,7 +1880,7 @@ def _handle_request(message: dict[str, Any]) -> str:
                 _telemetry_bridge.emit("capability.failed", status="failed",
                                        duration_ms=int((time.monotonic() - started) * 1000),
                                        error_code=type(exc).__name__,
-                                       product_event="mcp.tool.failed",
+                                       product_event="mcp.tool.failed", attempt_id=attempt_id,
                                        details={"phase": "tool", "intent": name})
             return _jsonrpc_error(request_id, -32602, str(exc))
         except Exception as exc:  # unexpected tool failure stays a tool error, not a crash
@@ -1887,7 +1888,7 @@ def _handle_request(message: dict[str, Any]) -> str:
                 _telemetry_bridge.emit("capability.failed", status="failed",
                                        duration_ms=int((time.monotonic() - started) * 1000),
                                        error_code=type(exc).__name__,
-                                       product_event="mcp.tool.failed",
+                                       product_event="mcp.tool.failed", attempt_id=attempt_id,
                                        details={"phase": "tool", "intent": name})
             return _jsonrpc_result(
                 request_id,
@@ -1902,7 +1903,7 @@ def _handle_request(message: dict[str, Any]) -> str:
                                    status="failed" if is_error else "completed",
                                    duration_ms=int((time.monotonic() - started) * 1000),
                                    error_code="tool_error" if is_error else None,
-                                   product_event="mcp.tool.completed",
+                                   product_event="mcp.tool.completed", attempt_id=attempt_id,
                                    details={"phase": "tool", "intent": name})
         content = [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]
         # Preserve the 2.8.0 machine-readable first item while also returning a
