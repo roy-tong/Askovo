@@ -26,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import threading
 import time
@@ -40,6 +41,54 @@ class TabNotFound(LookupError):
 
 class ChallengeStopped(RuntimeError):
     """A challenge page needs human interaction; the agent must stop."""
+
+
+def _shared_browser():
+    import importlib
+    import sys
+    from pathlib import Path
+
+    try:
+        return importlib.import_module("ovo_runtime.browser")
+    except ImportError:
+        pass
+    for parent in Path(__file__).resolve().parents:
+        for name in ("ovo-lab", "ovo-acceptance"):
+            candidate = parent / name
+            if (candidate / "ovo_runtime" / "browser.py").is_file():
+                if str(candidate) not in sys.path:
+                    sys.path.insert(0, str(candidate))
+                return importlib.import_module("ovo_runtime.browser")
+    raise ImportError("scoped browser session requires ovo-lab (ovo_runtime.browser)")
+
+
+def session_for(page, *, scope="read_only", site="unknown", product="askovo",
+                authorization_token=""):
+    """Wrap one Playwright page in the shared scoped session.
+
+    Research collection defaults to ``read_only``; a write scope must carry an
+    explicit authorization token.
+    """
+    shared = _shared_browser()
+    BrowserSession = shared.BrowserSession
+    PlaywrightPageTransport = shared.PlaywrightPageTransport
+
+    token = authorization_token or os.environ.get("ASKOVO_WRITE_AUTHORIZATION", "")
+    return BrowserSession(
+        PlaywrightPageTransport(page), product=product, scope=scope, site=site,
+        authorization_token=token,
+    )
+
+
+def page_challenge_state(page) -> str:
+    """Return ``interactive`` for a botwall/interstitial page, else ``clear``."""
+    detect_botwall = _shared_browser().detect_botwall
+
+    try:
+        text = page.content()
+    except Exception:  # noqa: BLE001 - a crashed page is handled by the caller
+        return "clear"
+    return "interactive" if detect_botwall(text) else "clear"
 
 
 def wait_for_challenge_clear(

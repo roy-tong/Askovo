@@ -816,5 +816,51 @@ class CollectorWiringTests(unittest.TestCase):
         self.assertTrue(guard.circuit()["open"])
 
 
+class SharedSessionTest(unittest.TestCase):
+    class FakePage:
+        def __init__(self, text="body"):
+            self.url = "https://example.com"
+            self._text = text
+
+        def content(self):
+            return self._text
+
+        def title(self):
+            return "Fake"
+
+        def inner_text(self, selector):
+            return self._text
+
+        def goto(self, url, **kwargs):
+            self.url = url
+
+        def screenshot(self, path):
+            Path(path).write_bytes(b"png")
+
+    def test_read_only_session_and_shared_challenge_probe(self):
+        import cdp_runtime
+
+        page = self.FakePage()
+        session = cdp_runtime.session_for(page, site="example.com")
+        self.assertEqual("read_only", session.scope)
+        with self.assertRaises(Exception):
+            session.fill("textarea", "x")
+        self.assertEqual("clear", cdp_runtime.page_challenge_state(page))
+        self.assertEqual("interactive", cdp_runtime.page_challenge_state(
+            self.FakePage("checking your browser")))
+
+    def test_write_session_requires_authorization_token(self):
+        import cdp_runtime
+
+        with self.assertRaises(Exception):
+            cdp_runtime.session_for(self.FakePage(), scope="write_authorized",
+                                    site="example.com")
+        session = cdp_runtime.session_for(
+            self.FakePage(), scope="write_authorized", site="example.com",
+            authorization_token="owner-approved")
+        self.assertEqual("write_authorized", session.scope)
+
+
+
 if __name__ == "__main__":
     unittest.main()
