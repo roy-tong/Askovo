@@ -1000,7 +1000,7 @@ def adopt_decision(
     adoptions.append(receipt)
     reasoning_path.write_text(json.dumps(reasoning, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if _telemetry is not None:
-        _telemetry.emit("delivery.accepted", status="completed",
+        _telemetry.emit("capability.completed", status="completed",
                         product_event="research.decision.adopted",
                         task_id=_telemetry.safe_id(record_id),
                         run_id=_telemetry.safe_id(record_id),

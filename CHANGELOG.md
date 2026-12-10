@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.35.2 — 2026-12-10
+
+### Fixed
+
+- Research actions carry explicit attempt IDs across collection start/end/failure.
+- Decision adoption is `research.decision.adopted`, not `delivery.accepted`; MCP tool calls use `capability.invoked` and an attempt ID.
+
+### Verification
+
+- Research run, watch and decision review tests: 25 passed.
 ## 2.35.1 — 2026-12-10
 
 ### Added
