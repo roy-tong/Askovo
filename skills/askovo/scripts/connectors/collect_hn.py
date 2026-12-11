@@ -21,6 +21,7 @@ from common import (
 )
 
 HN_SEARCH = "https://hn.algolia.com/api/v1/search"
+_DEFAULT_REQUEST_JSON = common.request_json
 
 
 def normalize_hit(hit: Dict[str, Any], query: str, run_id: str | None = None) -> Dict[str, Any] | None:
@@ -65,6 +66,52 @@ def normalize_hit(hit: Dict[str, Any], query: str, run_id: str | None = None) ->
     return common.with_connector_envelope(row, run_id or "hn-standalone", "hackernews-algolia", "1")
 
 
+def _fetch_hn_page(query: str, *, hits_per_page: int, page: int, after_utc: Any, timeout: int) -> tuple[List[Dict[str, Any]], int]:
+    numeric_filters = f"created_at_i>={after_utc}" if after_utc else ""
+    acq = common._runtime_acquisition() if common.request_json is _DEFAULT_REQUEST_JSON else None
+    if acq is not None and callable(getattr(acq, "fetch_hn_search", None)):
+        records = acq.fetch_hn_search(
+            query,
+            access_basis="hn_algolia_public_api",
+            limit=hits_per_page,
+            tags="comment",
+            page=page,
+            numeric_filters=numeric_filters,
+            user_agent=common.USER_AGENT,
+            timeout=timeout,
+        )
+        hits: List[Dict[str, Any]] = []
+        nb_pages = 0
+        for rec in records:
+            meta = rec.get("metadata") or {}
+            nb_pages = max(nb_pages, int(meta.get("nb_pages") or 0))
+            hits.append({
+                "objectID": meta.get("object_id") or "",
+                "title": meta.get("title") or "",
+                "story_title": meta.get("story_title") or "",
+                "story_id": meta.get("story_id"),
+                "parent_id": meta.get("parent_id"),
+                "author": meta.get("author") or "",
+                "points": meta.get("points"),
+                "created_at": meta.get("created_at") or "",
+                "comment_text": meta.get("comment_text") or rec.get("content") or "",
+                "story_text": meta.get("story_text") or "",
+            })
+        return hits, nb_pages
+    url = build_url(
+        HN_SEARCH,
+        {
+            "query": query,
+            "tags": "comment",
+            "hitsPerPage": hits_per_page,
+            "page": page,
+            "numericFilters": numeric_filters or None,
+        },
+    )
+    payload = common.request_json(url, timeout=timeout, retries=2)
+    return list(payload.get("hits", [])), int(payload.get("nbPages") or 0)
+
+
 def collect(cfg: Dict[str, Any], max_records: int, hits_per_page: int, sleep_s: float, timeout: int,
             run_id: str | None = None) -> List[Dict[str, Any]]:
     cfg = cfg.get("hacker_news", cfg)
@@ -76,21 +123,12 @@ def collect(cfg: Dict[str, Any], max_records: int, hits_per_page: int, sleep_s: 
     for query in queries:
         page = 0
         while len(rows) < max_records:
-            url = build_url(
-                HN_SEARCH,
-                {
-                    "query": query,
-                    "tags": "comment",
-                    "hitsPerPage": hits_per_page,
-                    "page": page,
-                    "numericFilters": f"created_at_i>={after_utc}" if after_utc else None,
-                },
-            )
             try:
-                payload = common.request_json(url, timeout=timeout, retries=2)
+                hits, nb_pages = _fetch_hn_page(
+                    query, hits_per_page=hits_per_page, page=page, after_utc=after_utc, timeout=timeout,
+                )
             except Exception as exc:
                 raise RuntimeError(f"HN query={query!r} page={page} failed: {exc}") from exc
-            hits = payload.get("hits", [])
             if not hits:
                 break
             for hit in hits:
@@ -104,7 +142,7 @@ def collect(cfg: Dict[str, Any], max_records: int, hits_per_page: int, sleep_s: 
             page += 1
             if len(rows) and len(rows) % 1000 == 0:
                 print(f"progress: {len(rows)} HN rows")
-            if page >= int(payload.get("nbPages") or 0):
+            if page >= nb_pages:
                 break
             time.sleep(sleep_s)
     return rows

@@ -36,9 +36,30 @@ def main() -> None:
         + urllib.parse.quote(args.dataset_id, safe="")
         + "/tree/" + urllib.parse.quote(args.revision, safe="") + "?recursive=1"
     )
-    request = urllib.request.Request(tree_url, headers={"User-Agent": args.user_agent})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        tree = json.loads(response.read().decode("utf-8"))
+    tree = None
+    try:
+        import sys
+        scripts_parent = str(Path(__file__).resolve().parents[1])
+        if scripts_parent not in sys.path:
+            sys.path.append(scripts_parent)
+        import shared_capabilities
+        acq = shared_capabilities.runtime_module("acquisition")
+        if acq is not None and callable(getattr(acq, "fetch_json", None)):
+            acquired = acq.fetch_json(
+                tree_url,
+                access_basis="huggingface_public_dataset_tree_api",
+                source="huggingface",
+                user_agent=args.user_agent,
+                opener=urllib.request.urlopen,
+                timeout=60,
+            )
+            tree = acquired["metadata"]["value"]
+    except ImportError:
+        tree = None
+    if tree is None:
+        request = urllib.request.Request(tree_url, headers={"User-Agent": args.user_agent})
+        with urllib.request.urlopen(request, timeout=60) as response:
+            tree = json.loads(response.read().decode("utf-8"))
 
     relevant = []
     for item in tree:

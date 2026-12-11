@@ -111,9 +111,9 @@ def main() -> int:
         return 0
 
     if argv[0] in ("-h", "--help"):
-        _require(CLI)
-        _run(CLI, argv)
-        return 0
+        from askovo.commands.main import main as commands_main
+
+        return int(commands_main(argv))
 
     cmd, rest = argv[0], argv[1:]
 
@@ -144,9 +144,9 @@ def main() -> int:
         _run(MCP, rest)
         return 0
 
-    _require(CLI)
-    _run(CLI, [cmd, *rest])
-    return 0
+    from askovo.commands.main import main as commands_main
+
+    return int(commands_main([cmd, *rest]))
 
 
 if __name__ == "__main__":

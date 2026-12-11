@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.36.0 — 2026-12-11
+
+### Changed
+
+- Migrated the engine and CLI from line-sliced fragments (`sure_engine_parts/`, `askovo_parts/`) into the standard `askovo/` semantic package organized around the seven-node chain (`askovo/chain/{schema,nodes,render,editor,context_export,economics,psm,validator}.py`) plus `core/`, `evidence/`, `collection/`, `analysis/`, `delivery/`, `audit/`, `planning/`, and `commands/` (all modules <= 800 lines; `pyproject.toml` packages all `askovo*` subpackages).
+- Wired Askovo CDP capture/transport and HTTP connectors (`collect_hn`, `collect_arctic_windows`, `collect_legacy_reddit`, `collect_youtube_innertube`, `collect_cdp_discord`, `collect_cdp_kickstarter`, `landing_deployment`, `collectors`) onto shared `ovo_runtime.{cdp,browser,acquisition}` with read-only scope isolation, botwall detection, site lane locking, and audit logging.
+- Adopted the shared `ProductTelemetry` factory (`ovo_telemetry_bridge.py`) and updated business-language docs to My Taste.
+
+### Verification
+
+- Full suite: 1,263 passed, 1 skipped. Isolated wheel smoke (`askovo --version`, `askovo doctor`, `askovo route --json`): PASS.
+
 ## 2.35.2 — 2026-12-10
 
 ### Fixed

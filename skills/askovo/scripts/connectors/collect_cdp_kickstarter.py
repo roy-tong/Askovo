@@ -278,7 +278,11 @@ def collect_comments(cdp_base: str, url: str, project: str, out_path: Path,
         guard.navigate()  # the only goto in this cell: cdp_new_page already navigated
         client = sure_engine.CDPClient(
             sure_engine._WebSocket(sure_engine.cdp_new_page(cdp_base, url)))
-        client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        session = sure_engine.open_cdp_session(client, site=url)
+        if session is not None:
+            session.cdp_call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        else:
+            client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
         wait_for_document(client, _expected_host(url), 4.0, 0.5, guard)
         wait_for_page(client, challenge_wait, 2.0, guard)
         state, _ = page_state(client, guard)
@@ -323,7 +327,11 @@ def collect_posts(cdp_base: str, url: str, project: str, out_path: Path,
         guard.navigate()  # list page: one goto
         client = sure_engine.CDPClient(
             sure_engine._WebSocket(sure_engine.cdp_new_page(cdp_base, url)))
-        client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        session = sure_engine.open_cdp_session(client, site=url)
+        if session is not None:
+            session.cdp_call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        else:
+            client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
         wait_for_document(client, _expected_host(url), 4.0, 0.5, guard)
         wait_for_page(client, challenge_wait, 2.0, guard)
         value = client.evaluate(EXTRACT_POSTS, timeout=guard.cell_budget(30.0))
@@ -339,7 +347,11 @@ def collect_posts(cdp_base: str, url: str, project: str, out_path: Path,
             try:
                 post_client = sure_engine.CDPClient(
                     sure_engine._WebSocket(sure_engine.cdp_new_page(cdp_base, post["url"])))
-                post_client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
+                post_session = sure_engine.open_cdp_session(post_client, site=post["url"])
+                if post_session is not None:
+                    post_session.cdp_call("Runtime.enable", timeout=guard.cell_budget(30.0))
+                else:
+                    post_client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
                 wait_for_document(post_client, _expected_host(post["url"]), 3.0, 0.5, guard)
                 wait_for_page(post_client, challenge_wait, 2.0, guard)
                 state, _ = page_state(post_client, guard)

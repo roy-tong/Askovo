@@ -50,14 +50,16 @@ def post(endpoint: str, body: dict, max_wait: float = 240.0) -> Optional[dict]:
     wait = 5.0
     deadline = time.time() + max_wait
     while True:
-        req = urllib.request.Request(
-            url, data=json.dumps(body).encode(),
-            headers={"Content-Type": "application/json",
-                     "User-Agent": common.USER_AGENT,
-                     "Origin": "https://www.youtube.com"})
         try:
-            with urllib.request.urlopen(req, timeout=40) as r:
-                return json.loads(r.read().decode("utf-8", "ignore"))
+            return common.post_json_once(
+                url,
+                body,
+                timeout=40,
+                headers={"Origin": "https://www.youtube.com"},
+                user_agent=common.USER_AGENT,
+                access_basis="youtube_innertube_public_endpoint",
+                source="youtube",
+            )
         except urllib.error.HTTPError as exc:
             if exc.code not in {429, 403}:
                 raise RuntimeError(f"YouTube API HTTP {exc.code}") from exc

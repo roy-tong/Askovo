@@ -78,10 +78,14 @@ def fetch_window_page(sub: str, after: int, before: int, cursor: Optional[int],
     wait = 5.0
     deadline = time.time() + max_wait
     while True:
-        req = urllib.request.Request(url, headers={"User-Agent": common.USER_AGENT})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                payload = json.loads(r.read().decode("utf-8", "ignore"))
+            payload = common.fetch_json_once(
+                url,
+                timeout=timeout,
+                user_agent=common.USER_AGENT,
+                access_basis="arctic_shift_public_archive",
+                source="arctic_shift",
+            )
             return payload.get("data") or []
         except urllib.error.HTTPError as exc:
             if exc.code == 422:  # archive-side timeout; retry slower

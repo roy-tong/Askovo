@@ -43,23 +43,26 @@ class ChallengeStopped(RuntimeError):
     """A challenge page needs human interaction; the agent must stop."""
 
 
-def _shared_browser():
-    import importlib
+def _shared_runtime(name: str):
     import sys
     from pathlib import Path
 
+    scripts_parent = str(Path(__file__).resolve().parents[1])
+    if scripts_parent not in sys.path:
+        sys.path.append(scripts_parent)
     try:
-        return importlib.import_module("ovo_runtime.browser")
+        import shared_capabilities
+
+        mod = shared_capabilities.runtime_module(name)
+        if mod is not None:
+            return mod
     except ImportError:
         pass
-    for parent in Path(__file__).resolve().parents:
-        for name in ("ovo-lab", "ovo-acceptance"):
-            candidate = parent / name
-            if (candidate / "ovo_runtime" / "browser.py").is_file():
-                if str(candidate) not in sys.path:
-                    sys.path.insert(0, str(candidate))
-                return importlib.import_module("ovo_runtime.browser")
-    raise ImportError("scoped browser session requires ovo-lab (ovo_runtime.browser)")
+    raise ImportError(f"shared browser runtime requires ovo-lab (ovo_runtime.{name})")
+
+
+def _shared_browser():
+    return _shared_runtime("browser")
 
 
 def session_for(page, *, scope="read_only", site="unknown", product="askovo",
@@ -77,6 +80,23 @@ def session_for(page, *, scope="read_only", site="unknown", product="askovo",
     return BrowserSession(
         PlaywrightPageTransport(page), product=product, scope=scope, site=site,
         authorization_token=token,
+    )
+
+
+def cdp_session_for(client, *, scope="read_only", site="unknown", product="askovo",
+                    authorization_token="", audit=None, lane_lock=None):
+    """Wrap a loopback CDP client in the shared scoped ``BrowserSession``."""
+    browser_mod = _shared_browser()
+    cdp_mod = _shared_runtime("cdp")
+    token = authorization_token or os.environ.get("ASKOVO_WRITE_AUTHORIZATION", "")
+    return browser_mod.BrowserSession(
+        cdp_mod.CDPClientTransport(client),
+        product=product,
+        scope=scope,
+        site=site,
+        authorization_token=token,
+        audit=audit,
+        lane_lock=lane_lock,
     )
 
 
@@ -276,10 +296,19 @@ def run_lanes(
     results: Dict[str, Any] = {}
     errors: Dict[str, str] = {}
     lock = threading.Lock()
+    try:
+        site_lock = _shared_browser().SiteLaneLock()
+    except ImportError:
+        site_lock = None
 
     def worker(name: str, fn: Callable[[], Any]) -> None:
         try:
-            value = fn()
+            site = sites.get(name)
+            if site_lock is not None and site:
+                with site_lock.acquire(site, owner=f"askovo:{name}"):
+                    value = fn()
+            else:
+                value = fn()
         except BaseException as exc:  # noqa: BLE001 - report, never kill the sibling lane
             with lock:
                 errors[name] = f"{type(exc).__name__}: {exc}"
