@@ -16,7 +16,11 @@ MAX_REVIEW_AGE_DAYS = 120
 SITEMAP_EXEMPT = {"404.html"}
 ALLOW_NOINDEX = set()
 REDIRECT_PAGES = {"index.html", "en/index.html"}
-REQUIRED_MARKERS = {}
+REQUIRED_MARKERS = {
+    "index.html": ("好产品，先从真实证据开始",),
+    "guides/need-validation.html": ("E2", "说了不算，做了才算"),
+    "faq.html": ("用户说想要，就算需求吗？",),
+}
 
 
 def _shared_path() -> Path:
@@ -53,6 +57,8 @@ def main(argv=None) -> int:
         site_base=SITE_BASE, site_dirname=SITE_DIRNAME, max_age=MAX_REVIEW_AGE_DAYS,
         sitemap_exempt=set(SITEMAP_EXEMPT), allow_noindex=set(ALLOW_NOINDEX),
         redirect_pages=set(REDIRECT_PAGES), required_markers=dict(REQUIRED_MARKERS),
+        repo_root=Path(__file__).resolve().parents[1],
+        require_social_meta=False,
     )
 
 
