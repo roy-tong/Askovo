@@ -133,11 +133,13 @@ class SingleOrderPerScaleTest(unittest.TestCase):
         `字典字面量`，只要键全是 E 级、值全是整数，就只能是 `sure_engine.py` 里那一张。
         """
         offenders = []
-        for path in sorted(SCRIPTS.glob("*.py")):
+        sources = list(sorted(SCRIPTS.glob("*.py"))) + list(sorted((ROOT / "askovo").rglob("*.py")))
+        for path in sources:
+            rel = path.relative_to(ROOT).as_posix()
             for line, name in _literal_level_tables(path):
-                if path.name == "sure_engine.py" and name == "EVIDENCE_ORDER":
+                if rel == "askovo/evidence/store.py" and name == "EVIDENCE_ORDER":
                     continue
-                offenders.append("%s:%d %s" % (path.name, line, name))
+                offenders.append("%s:%d %s" % (rel, line, name))
         self.assertEqual([], offenders,
                          "这些地方又复制了一份等级序表，应改为引用 "
                          "sure_engine.EVIDENCE_ORDER：%r" % (offenders,))
@@ -152,7 +154,8 @@ class SingleOrderPerScaleTest(unittest.TestCase):
         pattern = re.compile(r"(EVIDENCE_ORDER|IMPORT_LEVEL_ORDER|LEVEL_RANK|LEVEL_ORDER)"
                              r"\s*\[[^\]]+\]\s*=(?!=)")
         offenders = []
-        for path in sorted(SCRIPTS.glob("*.py")):
+        sources = list(sorted(SCRIPTS.glob("*.py"))) + list(sorted((ROOT / "askovo").rglob("*.py")))
+        for path in sources:
             for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if pattern.search(text) and not text.lstrip().startswith("#"):
                     offenders.append("%s:%d %s" % (path.name, line, text.strip()))

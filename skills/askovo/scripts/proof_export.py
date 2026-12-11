@@ -13,33 +13,78 @@ from typing import Any, Dict, List
 import decision_brief
 import decision_review
 
-PROOF_SCHEMA = "ovo.proof/1"
-CHECKS_SCHEMA = "ovo.proof-checks/1"
-REPLAY_SCHEMA = "ovo.replay-manifest/1"
+def _load_shared():
+    import importlib
+    import os
+    import sys
+    try:
+        return importlib.import_module("ovo_acceptance.proof_export")
+    except ImportError:
+        pass
+    candidates = []
+    env = os.environ.get("OVO_LAB_HOME") or os.environ.get("OVO_ACCEPTANCE_HOME")
+    if env:
+        candidates.append(Path(env).expanduser())
+    for parent in Path(__file__).resolve().parents:
+        for name in ("ovo-lab", "ovo-acceptance"):
+            candidates.append(parent / name)
+    for root in candidates:
+        if (root / "ovo_acceptance" / "proof_export.py").is_file():
+            text = str(root)
+            if text not in sys.path:
+                sys.path.insert(0, text)
+            return importlib.import_module("ovo_acceptance.proof_export")
+    raise ImportError("proof_export requires ovo-lab (ovo_acceptance.proof_export)")
 
-# 家族证明态的正本是 `ovo-lab/ovo_acceptance/proof.py` 的 `STATUSES`。
-# 三个产品各自独立可安装，运行时不能 import 那个兄弟目录，所以在各自产品里
-# 声明同一份词汇，由 `ovo-lab/tests/test_family_proof_vocabulary.py`
-# 静态比对四份副本（三产品 + buyer-ledger）。改动这里必须同步那边。
-PROOF_STATUSES = frozenset({"PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED"})
 
-#: 共享验证器只做结构校验；它不是业务结果，也不是「这份 proof 有效」的背书。
-SHARED_VALIDATOR_BOUNDARY = "共享验证器只校验结构与投影一致，不验收业务结果"
+try:
+    _SHARED = _load_shared()
+except ImportError:  # standalone skill install: keep the family vocabulary locally
+    _SHARED = None
 
+_DEFAULT_PROOF_SCHEMA = "ovo.proof/1"
+_DEFAULT_CHECKS_SCHEMA = "ovo.proof-checks/1"
+_DEFAULT_REPLAY_SCHEMA = "ovo.replay-manifest/1"
+PROOF_SCHEMA = _SHARED.PROOF_SCHEMA if _SHARED else _DEFAULT_PROOF_SCHEMA
+CHECKS_SCHEMA = _SHARED.CHECKS_SCHEMA if _SHARED else _DEFAULT_CHECKS_SCHEMA
+REPLAY_SCHEMA = _SHARED.REPLAY_SCHEMA if _SHARED else _DEFAULT_REPLAY_SCHEMA
+SHARED_VALIDATOR_BOUNDARY = (_SHARED.SHARED_VALIDATOR_BOUNDARY if _SHARED
+                             else "共享验证器只校验结构与投影一致，不验收业务结果")
+PROOF_STATUSES = (_SHARED.PROOF_STATUSES if _SHARED
+                  else frozenset({"PASS", "FAIL", "UNCHECKED", "INDETERMINATE", "EXPIRED"}))
+
+
+def _status(checks):
+    if _SHARED is not None:
+        return _SHARED.status_from_checks(checks)
+    statuses = {item["status"] for item in checks}
+    outside = statuses - PROOF_STATUSES
+    if outside:
+        raise ProofExportError(
+            "check status outside the family vocabulary: %s" % ", ".join(sorted(outside)))
+    for status in ("FAIL", "INDETERMINATE", "UNCHECKED", "EXPIRED"):
+        if status in statuses:
+            return status
+    return "PASS"
 
 class ProofExportError(ValueError):
-    def __init__(self, message: str, reason_code: str = "INPUT_REQUIRED") -> None:
+    def __init__(self, message, reason_code="INPUT_REQUIRED"):
         super().__init__(message)
         self.reason_code = reason_code
 
 
-def _now() -> str:
+def _now():
+    from datetime import datetime, timezone
     return datetime.now(timezone.utc).isoformat()
 
 
-def _write_json(path: Path, value: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+def _write_json(path, value):
+    return _SHARED.write_json(path, value)
+
+
+def _safe_id(value):
+    cleaned = "".join(char if char.isalnum() or char in "-_" else "-" for char in value)
+    return cleaned.strip("-") or "study"
 
 
 def _digest(path: Path) -> str:
@@ -112,60 +157,15 @@ def _safe_brief(value: Any) -> Any:
 
 
 def _shared_validator():
-    """找到 ``ovo_acceptance.model``；找不到返回 None（导出不能因此失败）。"""
-    try:
-        from ovo_acceptance import model as shared_model  # type: ignore
-        return shared_model
-    except ImportError:
-        pass
-    roots = []
-    env = os.environ.get("OVO_LAB_HOME") or os.environ.get("OVO_ACCEPTANCE_HOME")
-    if env:
-        roots.append(Path(env).expanduser())
-    for parent in Path(__file__).resolve().parents:
-        for name in ("ovo-lab", "ovo-acceptance"):
-            candidate = parent / name
-            if (candidate / "ovo_acceptance" / "model.py").is_file():
-                roots.append(candidate)
-    for root in roots:
-        text = str(root)
-        added = text not in sys.path
-        if added:
-            sys.path.insert(0, text)
-        try:
-            from ovo_acceptance import model as shared_model  # type: ignore
-            return shared_model
-        except ImportError:
-            if added and text in sys.path:
-                sys.path.remove(text)
-    return None
+    return _SHARED.shared_validator() if _SHARED is not None else None
 
 
-def _shared_validation(bundle: Dict[str, Any]) -> Dict[str, Any]:
-    """把导出的 bundle 交给 ``ovo_acceptance`` 复核；不可用时返回 unknown。"""
-    shared_model = _shared_validator()
-    if shared_model is None:
-        return {"checked": False,
-                "reason": "ovo_acceptance not importable; bundle 未经过共享验证器",
-                "boundary": SHARED_VALIDATOR_BOUNDARY}
-    try:
-        result = shared_model.validate_bundle(bundle)
-    except Exception as exc:  # noqa: BLE001 验证器报错不能让导出失败
-        return {"checked": False, "reason": "shared validator failed: %s" % exc,
-                "boundary": SHARED_VALIDATOR_BOUNDARY}
-    body = {"checked": True, "ok": bool(result.get("ok")),
-            "verdict": result.get("verdict"),
-            "contract_id": result.get("contract_id"),
-            "errors": len(result.get("errors") or []),
-            "validator": "ovo_acceptance.model.validate_bundle",
+def _shared_validation(bundle):
+    if _SHARED is not None:
+        return _SHARED.shared_validation(bundle)
+    return {"checked": False,
+            "reason": "ovo_acceptance not importable; bundle 未经过共享验证器",
             "boundary": SHARED_VALIDATOR_BOUNDARY}
-    try:
-        from ovo_acceptance import runtime_manifest  # type: ignore
-        body["module"] = runtime_manifest.module_record(shared_model, distribution="ovo-lab")
-    except (ImportError, OSError, TypeError, ValueError):
-        pass
-    return body
-
 
 
 def export_proof(study_dir: str | Path, out_dir: str | Path, *, by: str,

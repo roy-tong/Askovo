@@ -94,7 +94,8 @@ CHALLENGE_TEXT = re.compile(
 )
 CHALLENGE_TITLE = re.compile(
     r"just a moment|attention required|checking your browser|verify you are human|"
-    r"access denied|cloudflare",
+    r"access denied|cloudflare|unusual traffic|are you a robot|captcha|"
+    r"请完成安全验证|访问行为异常|安全验证|人机验证",
     re.I,
 )
 NOT_FOUND_TITLE_MARKERS = (
@@ -395,19 +396,19 @@ def is_blank_render(title: str, text: str) -> bool:
 
 
 def classify_page(title: str, text: str) -> str:
-    """One page verdict shared by capture, collect and the collectors.
-
-    Returns ``challenge`` | ``page_not_found`` | ``blank_render`` | ``content``.
-    The caller decides what to do: wait passively, stop, mark unsupported or
-    continue. Classification never bypasses anything.
-    """
+    """One page verdict shared by capture, collect and the collectors."""
     if CHALLENGE_TEXT.search(str(text or "")) or CHALLENGE_TITLE.search(str(title or "")):
         return "challenge"
+    try:
+        import shared_capabilities
+        rt = shared_capabilities.runtime_module("browser")
+        if rt is not None and rt.detect_botwall(f"{title or ''}\n{text or ''}"):
+            return "challenge"
+    except ImportError:
+        pass
     if title_reports_not_found(title):
         return "page_not_found"
-    if is_blank_render(title, text):
-        return "blank_render"
-    return "content"
+    return "blank_render" if is_blank_render(title, text) else "content"
 
 
 def detect_membership_gate(text: str) -> bool:
@@ -798,10 +799,7 @@ def _selftest() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="CDP strategy policy: per-platform runtime budgets, page triage and the "
-        "session guard (one goto per cell, timeout circuit breaker, session time-box). "
-        "No credentials, no challenge bypass.",
-    )
+        description="CDP strategy policy: per-platform runtime budgets, page triage and session guard.")
     parser.add_argument("--policy", help="print the enforced policy for one platform")
     parser.add_argument("--selftest", action="store_true", help="run the offline guard checks and exit")
     args = parser.parse_args()

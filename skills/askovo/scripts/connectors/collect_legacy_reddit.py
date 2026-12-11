@@ -111,10 +111,14 @@ def fetch_with_backoff(
     }
     url = endpoint + "?" + urllib.parse.urlencode(params)
     while True:
-        request = urllib.request.Request(url, headers={"User-Agent": user_agent})
         try:
-            with urllib.request.urlopen(request, timeout=35) as response:
-                payload = json.loads(response.read().decode("utf-8"))
+            payload = common.fetch_json_once(
+                url,
+                timeout=35,
+                user_agent=user_agent,
+                access_basis="legacy_nonofficial_public_archive",
+                source="legacy_reddit_archive",
+            )
             return payload.get("data") or []
         except urllib.error.HTTPError as exc:
             if exc.code == 404:

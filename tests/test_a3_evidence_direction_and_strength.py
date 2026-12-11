@@ -84,7 +84,8 @@ class ImportSummaryIsNotADecisionInput(unittest.TestCase):
             re.compile(r'\.get\("review"[^)]*\)\.get\("evidence_level"\)'),
         )
         offenders = []
-        for path in sorted(SCRIPTS.glob("*.py")):
+        sources = list(sorted(SCRIPTS.glob("*.py"))) + list(sorted((ROOT / "askovo").rglob("*.py")))
+        for path in sources:
             text = path.read_text(encoding="utf-8")
             for pattern in patterns:
                 if pattern.search(text):
@@ -94,6 +95,9 @@ class ImportSummaryIsNotADecisionInput(unittest.TestCase):
 
     def test_summary_reports_direction_next_to_strength(self) -> None:
         source = (SCRIPTS / "sure_engine.py").read_text(encoding="utf-8")
+        source += "\n" + "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((ROOT / "askovo").rglob("*.py")))
         for key in ('"evidence_level": row_level_max',
                     '"levels_present": row_level_set',
                     '"includes_counterevidence": "E4-" in row_level_set',

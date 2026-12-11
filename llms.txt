@@ -22,7 +22,7 @@ Askovo works independently. The host agent chooses the research path; Askovo sup
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.35.2
+<!--OVO:askovo-stable-->pipx install askovo==2.36.0
 askovo demo<!--/OVO:askovo-stable-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 

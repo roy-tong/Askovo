@@ -377,7 +377,11 @@ def _list_channels_main(args, guard: "cdp_strategy.SessionGuard") -> int:
         guard.navigate()
         ws_url = sure_engine.cdp_new_page(args.cdp_url.rstrip("/"), args.url)
         client = sure_engine.CDPClient(sure_engine._WebSocket(ws_url))
-        client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        session = sure_engine.open_cdp_session(client, site=args.url)
+        if session is not None:
+            session.cdp_call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        else:
+            client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
         channels = wait_for_channels(client, guard,
                                      getattr(args, "render_wait", 8.0),
                                      getattr(args, "render_poll", 0.25))
@@ -461,7 +465,11 @@ def main() -> int:
         guard.navigate()  # the only goto in this cell
         ws_url = sure_engine.cdp_new_page(args.cdp_url.rstrip("/"), args.url)
         client = sure_engine.CDPClient(sure_engine._WebSocket(ws_url))
-        client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        session = sure_engine.open_cdp_session(client, site=args.url)
+        if session is not None:
+            session.cdp_call("Runtime.enable", timeout=guard.cell_budget(30.0))
+        else:
+            client.call("Runtime.enable", timeout=guard.cell_budget(30.0))
         header = wait_until_ready(
             client, extractor, args.render_wait, args.render_poll,
             timeout=guard.cell_budget(60.0))

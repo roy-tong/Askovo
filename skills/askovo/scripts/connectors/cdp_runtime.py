@@ -26,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import threading
 import time
@@ -40,6 +41,74 @@ class TabNotFound(LookupError):
 
 class ChallengeStopped(RuntimeError):
     """A challenge page needs human interaction; the agent must stop."""
+
+
+def _shared_runtime(name: str):
+    import sys
+    from pathlib import Path
+
+    scripts_parent = str(Path(__file__).resolve().parents[1])
+    if scripts_parent not in sys.path:
+        sys.path.append(scripts_parent)
+    try:
+        import shared_capabilities
+
+        mod = shared_capabilities.runtime_module(name)
+        if mod is not None:
+            return mod
+    except ImportError:
+        pass
+    raise ImportError(f"shared browser runtime requires ovo-lab (ovo_runtime.{name})")
+
+
+def _shared_browser():
+    return _shared_runtime("browser")
+
+
+def session_for(page, *, scope="read_only", site="unknown", product="askovo",
+                authorization_token=""):
+    """Wrap one Playwright page in the shared scoped session.
+
+    Research collection defaults to ``read_only``; a write scope must carry an
+    explicit authorization token.
+    """
+    shared = _shared_browser()
+    BrowserSession = shared.BrowserSession
+    PlaywrightPageTransport = shared.PlaywrightPageTransport
+
+    token = authorization_token or os.environ.get("ASKOVO_WRITE_AUTHORIZATION", "")
+    return BrowserSession(
+        PlaywrightPageTransport(page), product=product, scope=scope, site=site,
+        authorization_token=token,
+    )
+
+
+def cdp_session_for(client, *, scope="read_only", site="unknown", product="askovo",
+                    authorization_token="", audit=None, lane_lock=None):
+    """Wrap a loopback CDP client in the shared scoped ``BrowserSession``."""
+    browser_mod = _shared_browser()
+    cdp_mod = _shared_runtime("cdp")
+    token = authorization_token or os.environ.get("ASKOVO_WRITE_AUTHORIZATION", "")
+    return browser_mod.BrowserSession(
+        cdp_mod.CDPClientTransport(client),
+        product=product,
+        scope=scope,
+        site=site,
+        authorization_token=token,
+        audit=audit,
+        lane_lock=lane_lock,
+    )
+
+
+def page_challenge_state(page) -> str:
+    """Return ``interactive`` for a botwall/interstitial page, else ``clear``."""
+    detect_botwall = _shared_browser().detect_botwall
+
+    try:
+        text = page.content()
+    except Exception:  # noqa: BLE001 - a crashed page is handled by the caller
+        return "clear"
+    return "interactive" if detect_botwall(text) else "clear"
 
 
 def wait_for_challenge_clear(
@@ -227,10 +296,19 @@ def run_lanes(
     results: Dict[str, Any] = {}
     errors: Dict[str, str] = {}
     lock = threading.Lock()
+    try:
+        site_lock = _shared_browser().SiteLaneLock()
+    except ImportError:
+        site_lock = None
 
     def worker(name: str, fn: Callable[[], Any]) -> None:
         try:
-            value = fn()
+            site = sites.get(name)
+            if site_lock is not None and site:
+                with site_lock.acquire(site, owner=f"askovo:{name}"):
+                    value = fn()
+            else:
+                value = fn()
         except BaseException as exc:  # noqa: BLE001 - report, never kill the sibling lane
             with lock:
                 errors[name] = f"{type(exc).__name__}: {exc}"

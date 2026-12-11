@@ -26,7 +26,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Information Analysis",
   "Topic :: Utilities",
 ]
-dependencies = []
+dependencies = ["ovo-lab>=0.17.0"]
 
 [project.optional-dependencies]
 telemetry = ["ovo-lab>=0.17.0"]
@@ -43,8 +43,8 @@ Security = "https://github.com/roy-tong/Askovo/security"
 askovo = "askovo.cli:main"
 askovo-mcp = "askovo.mcp:main"
 
-[tool.setuptools]
-packages = ["askovo"]
+[tool.setuptools.packages.find]
+include = ["askovo*"]
 
 [tool.setuptools.dynamic]
 version = { attr = "askovo.__version__" }

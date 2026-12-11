@@ -61,25 +61,100 @@ def ensure_parent(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
+def _runtime_acquisition() -> Any:
+    try:
+        import shared_capabilities
+    except ImportError:
+        import sys
+        parent = str(Path(__file__).resolve().parents[1])
+        if parent not in sys.path:
+            sys.path.append(parent)
+        try:
+            import shared_capabilities
+        except ImportError:
+            return None
+    loader = getattr(shared_capabilities, "runtime_module", None)
+    if callable(loader):
+        mod = loader("acquisition")
+        if mod is not None:
+            return mod
+    return None
+
+
+def fetch_json_once(
+    url: str,
+    *,
+    timeout: int = 30,
+    headers: Optional[Dict[str, str]] = None,
+    user_agent: Optional[str] = None,
+    access_basis: str = "registered Askovo connector; Design and platform gates remain upstream",
+    source: str = "askovo",
+) -> Any:
+    """Single-attempt bounded JSON GET via ``ovo_runtime.acquisition.fetch_json``."""
+    acq = _runtime_acquisition()
+    if acq is not None and callable(getattr(acq, "fetch_json", None)):
+        acquired = acq.fetch_json(
+            url,
+            access_basis=access_basis,
+            source=source,
+            headers=headers,
+            user_agent=user_agent or USER_AGENT,
+            opener=urllib.request.urlopen,
+            timeout=timeout,
+        )
+        return acquired["metadata"]["value"]
+    req_headers = {"User-Agent": user_agent or USER_AGENT, **(headers or {})}
+    req = urllib.request.Request(url, headers=req_headers)
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        payload = response.read(16 * 1024 * 1024 + 1)
+        if len(payload) > 16 * 1024 * 1024:
+            raise RuntimeError("JSON response exceeds 16 MiB limit")
+        return json.loads(payload.decode("utf-8", "ignore"))
+
+
+def post_json_once(
+    url: str,
+    payload: Any,
+    *,
+    timeout: int = 40,
+    headers: Optional[Dict[str, str]] = None,
+    user_agent: Optional[str] = None,
+    access_basis: str = "registered Askovo connector; Design and platform gates remain upstream",
+    source: str = "askovo",
+) -> Any:
+    """Single-attempt bounded JSON POST via ``ovo_runtime.acquisition.post_json``."""
+    acq = _runtime_acquisition()
+    if acq is not None and callable(getattr(acq, "post_json", None)):
+        acquired = acq.post_json(
+            url,
+            payload,
+            access_basis=access_basis,
+            source=source,
+            headers=headers,
+            user_agent=user_agent or USER_AGENT,
+            opener=urllib.request.urlopen,
+            timeout=timeout,
+        )
+        return acquired["metadata"]["value"]
+    req_headers = {
+        "Content-Type": "application/json",
+        "User-Agent": user_agent or USER_AGENT,
+        **(headers or {}),
+    }
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=req_headers)
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        raw = response.read(16 * 1024 * 1024 + 1)
+        if len(raw) > 16 * 1024 * 1024:
+            raise RuntimeError("JSON response exceeds 16 MiB limit")
+        return json.loads(raw.decode("utf-8", "ignore"))
+
+
 def request_json(url: str, *, timeout: int = 30, retries: int = 3, user_agent: Optional[str] = None) -> Dict[str, Any]:
     last_error: Optional[Exception] = None
     safe_url = url.split("?", 1)[0]
     for attempt in range(retries):
         try:
-            import shared_capabilities
-            shared = shared_capabilities.content_module("acquisition")
-            if shared is not None and callable(getattr(shared, "fetch_json", None)):
-                acquired = shared.fetch_json(
-                    url, access_basis="registered Askovo connector; Design and platform gates remain upstream",
-                    source="askovo", opener=urllib.request.urlopen, timeout=timeout,
-                    user_agent=user_agent or USER_AGENT)
-                return acquired["metadata"]["value"]
-            req = urllib.request.Request(url, headers={"User-Agent": user_agent or USER_AGENT})
-            with urllib.request.urlopen(req, timeout=timeout) as response:
-                payload = response.read(16 * 1024 * 1024 + 1)
-                if len(payload) > 16 * 1024 * 1024:
-                    raise RuntimeError("JSON response exceeds 16 MiB limit")
-                return json.loads(payload.decode("utf-8"))
+            return fetch_json_once(url, timeout=timeout, user_agent=user_agent)
         except urllib.error.HTTPError as exc:
             last_error = exc
             decision = classify_backoff(exc.code, dict(exc.headers or {}), attempt)

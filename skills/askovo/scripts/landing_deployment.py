@@ -26,6 +26,38 @@ class _ExperimentMetadata(HTMLParser):
 
 def _verify_public_page(url, source_hash, timeout, url_opener):
     try:
+        acq = None
+        try:
+            import shared_capabilities
+            acq = shared_capabilities.runtime_module("acquisition")
+        except ImportError:
+            acq = None
+        if acq is not None and callable(getattr(acq, "fetch_webpage", None)):
+            def _compat_opener(req, timeout=timeout):
+                target = req.full_url if hasattr(req, "full_url") else req
+                return url_opener(target, timeout)
+            try:
+                acquired = acq.fetch_webpage(
+                    url,
+                    access_basis="landing_deployment_verification",
+                    source="landing_experiment",
+                    opener=_compat_opener,
+                    timeout=timeout,
+                    max_bytes=1048576,
+                )
+            except ValueError as exc:
+                if "max_bytes" in str(exc):
+                    return False, "response_too_large"
+                return False, type(exc).__name__
+            final_url = str(acquired.get("url") or url)
+            if not final_url.startswith("https://"):
+                return False, "non_https_final_url"
+            raw_html = str((acquired.get("metadata") or {}).get("raw_html") or "")
+            metadata = _ExperimentMetadata()
+            metadata.feed(raw_html)
+            if metadata.source_sha256 != source_hash:
+                return False, "source_hash_mismatch"
+            return True, ""
         with url_opener(url, timeout=timeout) as response:
             final_url = str(response.geturl()) if hasattr(response, "geturl") else url
             payload = response.read(1048577)
