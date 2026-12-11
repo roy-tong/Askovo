@@ -12,6 +12,7 @@ The product/business spine for product managers, user researchers, user operatio
 
 - `skills/askovo/` — the shippable skill: `SKILL.md`, `references/` (including product-reasoning and role operations), `assets/` (study template, method catalog, five domain packs, role catalog + 11 industry overlays, platform catalog, connector registry, platform map), `templates/` (chain-led MRD/PRD/BRD and interview support), `scripts/` (`askovo.py`, `sure_engine.py`, `observation.py`, `semantic_candidates.py`, `study_context.py`, `research_watch.py`, `research_watch_resolution.py`, `prototype_experiment.py`, `diary_study.py`, `participant_screening.py`, `role_catalog.py`, `validate_study.py`, `askovo_mcp.py`).
 - `askovo/` — packaging entry (`askovo`, `askovo-mcp`); the wheel build copies the runtime into `askovo/runtime` so PyPI installs are self-contained.
+- `sure_engine.py` and `askovo.py` are thin facades (T4-3 split): the engine/CLI source fragments live in `skills/askovo/scripts/sure_engine_parts/` and `askovo_parts/`, executed in the facade namespace. Edit the relevant part file; each part stays under 1,500 lines, and the file-size ratchet in `ovo-lab/tests/test_architecture_guards.py` prevents new oversized modules.
 - `docs/` — human-facing Chinese docs; keep in sync with README and the CLI. `docs/sure-engine.md` is the SURE engine boundary.
 - `assets/brand/` — Askovo wordmark and 600px README preview.
 - `examples/sample-study/` — synthetic, no-network sample used by tests and the README quickstart.
