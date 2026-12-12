@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.38.0 — 2026-12-12
+
+### Changed
+
+- MCP instructions now follow the active profile: the default `task` surface no longer advertises hidden internal tools.
+- Added `askovo.contracts` C-01 capacity/receipt builders over canonical task state.
+
+### Verification
+
+- 1265 tests pass; MCP profile, C-01 and family checks pass.
+
 ## 2.37.0 — 2026-12-12
 
 ### Added
