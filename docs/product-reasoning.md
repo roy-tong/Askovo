@@ -52,7 +52,9 @@ product-reasoning.json
 | 需求 `need` | 希望取得的可观察结果及约束，保持解法中立 | `desired_outcome`、`constraints`、`measure` | 把 CSV、AI、摄像头等候选方案写成需求 |
 | 特性 `feature` | 哪个候选能力可以改变结果，为什么优于其他候选 | `capability`、`acceptance_conditions`、`alternatives_considered` | 功能提及频率、需求的同义改写 |
 | 产品 `product` | 哪些能力组成有边界的价值交付，如何验收 | `form`、`scope`、`non_goals`、`acceptance_criteria` | 无优先级的 feature list；方案喜欢等于发布就绪 |
-| 商业 `business` | 这个产品如何形成可验证的商业闭环，下一步商业门是什么 | `market_definition`、`geographies`、`time_window`、`included_markets`、`excluded_markets`、`target_segment`、`segments`、`payer`、`positioning`、`revenue_model`、`pricing_hypothesis`、`pricing`、`channels`、`competitive_alternatives`、`cost_drivers`、`market_estimates`、`unit_economics_inputs`、`success_metrics`、`non_goals`、`gate` | 竞品报价当自己价格；TAM 当本链需求；付费意愿当交易；商业决策当商业成功 |
+| 商业 `business` | 这个产品如何形成可验证的商业闭环，下一步商业门是什么 | `market_definition`、`geographies`、`time_window`、`included_markets`、`excluded_markets`、`target_segment`、`segments`、`payer`、`positioning`、`revenue_model`、`pricing_hypothesis`、`pricing`、`channels`、`competitive_alternatives`、`cost_drivers`、`market_estimates`、`unit_economics_inputs`、`success_metrics`、`non_goals`、`gate`；可选 `dynamic_market` | 竞品报价当自己价格；TAM 当本链需求；付费意愿当交易；商业决策当商业成功 |
+
+商业节点可选用 `dynamic_market` 引用 `04-findings/dynamic-market.json`（`ref`、`claim_ids`、`status`）。它组织市场侧的时间轴、价格、需求和消费者选择证据，不能替代 `E4+/E5` 自有商业证据，也不能把空档直接写成机会。
 
 ### 每个节点共有的五个字段
 

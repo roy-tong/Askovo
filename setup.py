@@ -23,6 +23,14 @@ class BuildPy(build_py):
         sample_src = root / "examples" / "sample-study"
         sample_dst = runtime / "examples" / "sample-study"
         shutil.copytree(sample_src, sample_dst, dirs_exist_ok=True, ignore=ignore)
+        market_sample_src = root / "examples" / "dynamic-market-sample"
+        if market_sample_src.is_dir():
+            shutil.copytree(
+                market_sample_src,
+                runtime / "examples" / "dynamic-market-sample",
+                dirs_exist_ok=True,
+                ignore=ignore,
+            )
         fullstack_src = root / "examples" / "sample-study-fullstack"
         if fullstack_src.is_dir():
             shutil.copytree(

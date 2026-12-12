@@ -56,6 +56,14 @@ Node-specific fields:
 | product | Coherent offer with form, scope, non-goals, and acceptance boundary | `form`, `scope`, `non_goals`, `acceptance_criteria` |
 | business | Market boundary, segments, payer, positioning, revenue/pricing/cost hypotheses, market-estimate method, unit economics, metrics, and resource gate | `market_definition`, `geographies`, `time_window`, `included_markets`, `excluded_markets`, `target_segment`, `segments`, `payer`, `positioning`, `revenue_model`, `pricing_hypothesis`, `pricing`, `channels`, `competitive_alternatives`, `cost_drivers`, `market_estimates`, `unit_economics_inputs`, `success_metrics`, `non_goals`, `gate` |
 
+The business node may carry an optional `dynamic_market` link to `04-findings/dynamic-market.json`:
+
+```json
+{"ref": "04-findings/dynamic-market.json", "claim_ids": ["CL1"], "status": "hypothesis"}
+```
+
+It organizes market-side evidence (offer timeline, price/demand observations, customer choice). It does not validate the node by itself; `E4+` or `E5` own commercial evidence is still required, and a relative gap is not a demand claim.
+
 Use the canonical CLI writer for supported task fields instead of editing the JSON by hand:
 
 ```bash

@@ -287,6 +287,43 @@ def _check_product_reasoning(
                                 errors.append(f"{prefix}.market_estimates with a value requires source_ref")
                             if _is_missing(estimate.get("formula")):
                                 errors.append(f"{prefix}.market_estimates with a value requires formula")
+                dynamic_market = node.get("dynamic_market")
+                if dynamic_market is not None:
+                    if not isinstance(dynamic_market, dict):
+                        errors.append(f"{prefix}.dynamic_market must be an object")
+                    else:
+                        for field_name in ("ref", "claim_ids", "status"):
+                            if _is_missing(dynamic_market.get(field_name)):
+                                errors.append(f"{prefix}.dynamic_market requires {field_name}")
+                        if not isinstance(dynamic_market.get("claim_ids"), list):
+                            errors.append(f"{prefix}.dynamic_market.claim_ids must be an array")
+                        status = str(dynamic_market.get("status") or "")
+                        if status and status not in {"hypothesis", "supported", "contradicted"}:
+                            errors.append(f"{prefix}.dynamic_market has invalid status {status}")
+                        ref = str(dynamic_market.get("ref") or "")
+                        if ref:
+                            ref_path = Path(ref)
+                            if ref_path.is_absolute() or ".." in ref_path.parts:
+                                errors.append(f"{prefix}.dynamic_market ref must be a study-relative path")
+                            else:
+                                market_path = paths["study"].parent / ref_path
+                                if not market_path.is_file():
+                                    errors.append(f"{prefix}.dynamic_market ref does not exist: {ref}")
+                                else:
+                                    try:
+                                        market_data = json.loads(market_path.read_text(encoding="utf-8"))
+                                        claim_ids = {
+                                            str(item.get("id"))
+                                            for item in market_data.get("claims", [])
+                                            if isinstance(item, dict) and item.get("id")
+                                        }
+                                        for claim_id in dynamic_market.get("claim_ids") or []:
+                                            if str(claim_id) not in claim_ids:
+                                                errors.append(
+                                                    f"{prefix}.dynamic_market claim_ids references unknown claim {claim_id!r}"
+                                                )
+                                    except (OSError, json.JSONDecodeError) as exc:
+                                        errors.append(f"{prefix}.dynamic_market cannot read ref: {exc}")
             if design_only:
                 continue
             accepted_levels = {
@@ -571,3 +608,86 @@ def _check_role_workplan(audit: Audit, root: Path, stage: str) -> None:
             audit.add("role_workplan", "fail", error, stage)
     else:
         audit.add("role_workplan", "pass", "role catalog hashes, references, chain targets and work status are valid", stage)
+
+
+def _check_product_portfolio(audit: Audit, root: Path, stage: str) -> None:
+    """Validate the optional IPD product-portfolio artifact and its decision link."""
+    path = root / "04-findings" / "product-portfolio.json"
+    if not path.is_file():
+        return
+    from askovo.portfolio.product_portfolio import validate_product_portfolio, portfolio_warnings
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        audit.add("product_portfolio", "fail", f"cannot parse product portfolio: {exc}", stage)
+        return
+    errors = validate_product_portfolio(data)
+    warnings = portfolio_warnings(data)
+    if errors:
+        audit.add("product_portfolio", "fail", "; ".join(errors[:10]), stage)
+    elif warnings:
+        audit.add("product_portfolio", "warn", "; ".join(warnings[:10]), stage)
+    else:
+        audit.add("product_portfolio", "pass", "product portfolio artifact is structurally valid", stage)
+
+    report = root / "06-report" / "product-portfolio.md"
+    if report.is_file() and not (data.get("links") or {}).get("chain_ids"):
+        audit.add(
+            "product_portfolio_link",
+            "warn",
+            "06-report/product-portfolio.md exists but the artifact has no links.chain_ids; "
+            "link the portfolio to a decision chain or remove the orphan report",
+            stage,
+        )
+
+
+def _check_dynamic_market(audit: Audit, root: Path, stage: str) -> None:
+    """Validate the optional study-level dynamic-market artifact and its chain link."""
+    path = root / "04-findings" / "dynamic-market.json"
+    if not path.is_file():
+        return
+    from askovo.market.dynamic_market import validate_dynamic_market
+    from askovo.market.dynamic_market_derive import dynamic_market_warnings
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        audit.add("dynamic_market", "fail", f"cannot parse dynamic market: {exc}", stage)
+        return
+    errors = validate_dynamic_market(data)
+    warnings = dynamic_market_warnings(data)
+    if errors:
+        audit.add("dynamic_market", "fail", "; ".join(errors[:10]), stage)
+    elif warnings:
+        audit.add("dynamic_market", "warn", "; ".join(warnings[:10]), stage)
+    else:
+        audit.add("dynamic_market", "pass", "dynamic market artifact is structurally valid", stage)
+
+    report = root / "06-report" / "dynamic-market.md"
+    if not report.is_file():
+        return
+    linked = False
+    reasoning_path = root / "04-findings" / "product-reasoning.json"
+    if reasoning_path.is_file():
+        try:
+            reasoning = json.loads(reasoning_path.read_text(encoding="utf-8"))
+            for chain in reasoning.get("chains", []):
+                if not isinstance(chain, dict):
+                    continue
+                nodes = chain.get("nodes") if isinstance(chain.get("nodes"), dict) else {}
+                business = nodes.get("business") if isinstance(nodes.get("business"), dict) else {}
+                reference = business.get("dynamic_market")
+                if isinstance(reference, dict) and reference.get("ref"):
+                    linked = True
+                    break
+        except (OSError, json.JSONDecodeError):
+            linked = False
+    if not linked:
+        audit.add(
+            "dynamic_market_link",
+            "warn",
+            "06-report/dynamic-market.md exists but no business.dynamic_market.ref points to the artifact; "
+            "write the findings back into the business node or remove the orphan report",
+            stage,
+        )

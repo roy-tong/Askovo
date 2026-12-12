@@ -540,7 +540,7 @@ def _deliver_artifact(
     if kind == "brd" and reasoning is not None:
         lines.extend(_brd_decision_lines(reasoning))
     elif kind == "mrd" and reasoning is not None:
-        lines.extend(_mrd_lines(reasoning))
+        lines.extend(_mrd_lines(reasoning, study_dir=study_dir))
     elif kind == "prd" and reasoning is not None:
         lines.extend(_prd_lines(reasoning))
     elif kind == "ops" and reasoning is not None:

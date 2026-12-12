@@ -1,5 +1,19 @@
 # Askovo: implementation status
 
+## IPD product portfolio research (working tree, 2026-12-12)
+
+- `askovo portfolio init/validate/derive/render/status` maintains `04-findings/product-portfolio.json` (`askovo.product-portfolio/1`): portfolio scope, markets, product charters, customer requirements, capabilities, roadmap and portfolio decisions.
+- Derived views cover the product × market matrix, shared capabilities, charter gaps, roadmap by horizon and decision summary. `render` writes seven Markdown sections.
+- Evidence boundaries: a product charter without target segment/problem/value/boundary/business model/investment hypothesis stays incomplete; a decision without evidence is a preference; market size is not estimated here.
+- **Verification:** `tests/test_product_portfolio.py` (13 tests). No real portfolio investment conclusion is claimed.
+
+## Dynamic market structure research (working tree, 2026-12-12)
+
+- `askovo market init/validate/derive/render/status` maintains `04-findings/dynamic-market.json` (`askovo.dynamic-market/1`): market scope, offer timeline, price observations, demand observations, market totals, customer-choice evidence, competitive relations, hypotheses and claims.
+- Derived views cover price overlap, own-product ladder, relative gaps, demand summary, market share, value map and response map. `render` writes five Markdown views; `deliver --kind mrd` adds a business-facing section.
+- Evidence boundaries: list vs transaction price, wholesale vs delivery vs insurance registration, observation vs inference, and temporal association vs mechanism-supported vs causally identified stay separate. The artifact cannot validate the business node by itself.
+- **Verification:** `tests/test_dynamic_market.py` (20 tests); full suite 1298 tests pass (1 skipped); `examples/dynamic-market-sample/` is a synthetic fixture. No real market conclusion is claimed.
+
 ## Research strategy is chosen by the host, validated here (2.31.0, 2026-12-07)
 
 - `askovo loop strategy <study> --file planning.json` exposes the current gaps, eligible sources, executable actions and method-review options to the host. The host returns `plan / wait / stop` with a reason, alternative, revisit condition and phases. CLI and MCP `askovo_research_loop(action="strategy")` share the implementation.

@@ -49,6 +49,11 @@ from askovo.chain import editor as _chain_editor  # noqa: E402
 from askovo.chain import nodes as _chain_nodes  # noqa: E402
 from askovo.chain import psm as _chain_psm  # noqa: E402
 from askovo.chain import render as _chain_render  # noqa: E402
+from askovo.market import dynamic_market as _market_dynamic_market  # noqa: E402
+from askovo.market import dynamic_market_derive as _market_dynamic_market_derive  # noqa: E402
+from askovo.market import dynamic_market_render as _market_dynamic_market_render  # noqa: E402
+from askovo.portfolio import product_portfolio as _portfolio_product_portfolio  # noqa: E402
+from askovo.portfolio import product_portfolio_render as _portfolio_product_portfolio_render  # noqa: E402
 from askovo.chain import schema as _chain_schema  # noqa: E402
 from askovo.collection import cdp_capture as _collection_cdp_capture  # noqa: E402
 from askovo.collection import cdp_extractors as _collection_cdp_extractors  # noqa: E402
@@ -102,6 +107,11 @@ _ENGINE_MODULES = (
     _chain_context_export,
     _chain_economics,
     _chain_psm,
+    _market_dynamic_market,
+    _market_dynamic_market_derive,
+    _market_dynamic_market_render,
+    _portfolio_product_portfolio,
+    _portfolio_product_portfolio_render,
     _evidence_store,
     _evidence_ingest,
     _evidence_qualification,

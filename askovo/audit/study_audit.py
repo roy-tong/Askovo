@@ -36,7 +36,12 @@ from askovo.audit.platform_config import (
     _reddit_config,
     _validate_reddit_config,
 )
-from askovo.chain.validator import _check_product_reasoning, _check_role_workplan
+from askovo.chain.validator import (
+    _check_dynamic_market,
+    _check_product_portfolio,
+    _check_product_reasoning,
+    _check_role_workplan,
+)
 
 
 def _check_evidence(
@@ -384,6 +389,8 @@ def audit_study(root: Path, stage: str) -> Audit:
         return audit
     judgments = _check_decisions(audit, paths, study, evidence_by_id)
     _check_product_reasoning(audit, paths, study, evidence_by_id, judgments)
+    _check_dynamic_market(audit, root, stage)
+    _check_product_portfolio(audit, root, stage)
     _check_role_workplan(audit, root, stage)
     return audit
 

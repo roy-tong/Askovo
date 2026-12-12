@@ -36,6 +36,8 @@ one entry:
   explore <study>    scaffold the five-layer opportunity space for a 0->1 study
   external-research <study> --command <id> --authorize   run a signed host adapter (bounded)
   chain <study>       render the scene-user-pain-need-feature-product-business chain
+  market <action> <study> dynamic market structure: init/validate/derive/render/status
+  portfolio <action> <study> IPD product portfolio: init/validate/derive/render/status
   roles <action>      80 role families: list/show/recommend/scaffold/template
   platforms "<需求>" rank platforms by data availability and access
 

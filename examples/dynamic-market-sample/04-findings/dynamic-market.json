@@ -1,0 +1,385 @@
+{
+  "schema": "askovo.dynamic-market/1",
+  "study_id": "dynamic-market-sample",
+  "market_scope": {
+    "market_id": "MKT-01",
+    "category": "AI agent",
+    "definition": "Synthetic AI agent subscription market for a standard task",
+    "geography": [
+      "CN"
+    ],
+    "target_segment": "developers",
+    "job_to_be_done": "complete a standard task",
+    "time_window": {
+      "start": "2024-01",
+      "end": "2024-06",
+      "granularity": "month"
+    },
+    "comparison_unit": "plan",
+    "price_basis": "subscription_price",
+    "price_unit": "USD/month",
+    "demand_metric": "paid_users",
+    "demand_unit": "users",
+    "included_offers": [
+      "A",
+      "B"
+    ],
+    "excluded_offers": [],
+    "selection_rationale": "Synthetic two-offer set; not a market-wide claim",
+    "focal_product": "A"
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "kind": "official_price_page",
+      "title": "Alpha Agent pricing",
+      "url": "https://example.com/alpha",
+      "publisher": "Alpha",
+      "published_at": "2024-01-01",
+      "accessed_at": "2024-06-30"
+    },
+    {
+      "id": "S2",
+      "kind": "company_report",
+      "title": "Alpha Agent monthly paid users",
+      "url": "https://example.com/alpha-users",
+      "publisher": "Alpha",
+      "published_at": "2024-04-30",
+      "accessed_at": "2024-06-30"
+    },
+    {
+      "id": "S3",
+      "kind": "interview",
+      "title": "Synthetic buyer interviews",
+      "url": "",
+      "publisher": "Synthetic research team",
+      "published_at": "2024-05-31",
+      "accessed_at": "2024-06-30"
+    }
+  ],
+  "offers": [
+    {
+      "offer_id": "A",
+      "company_id": "CO-A",
+      "company": "Alpha",
+      "product": "Agent A",
+      "own": true,
+      "comparison_unit": "plan",
+      "product_segment": "agent",
+      "body_type": "software",
+      "powertrain": "cloud",
+      "seats": 0,
+      "status": "on_sale",
+      "valid_from": "2024-01",
+      "valid_to": null,
+      "price": {
+        "basis": "subscription_price",
+        "low": 20,
+        "high": 20,
+        "unit": "USD/month",
+        "as_of": "2024-01",
+        "source_ref": "S1"
+      },
+      "feature_profile": {
+        "tasks": 10,
+        "tools": 4
+      },
+      "positioning": "Standard-task agent",
+      "evidence_ids": [],
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "offer_id": "B",
+      "company_id": "CO-B",
+      "company": "Beta",
+      "product": "Agent B",
+      "own": false,
+      "comparison_unit": "plan",
+      "product_segment": "agent",
+      "body_type": "software",
+      "powertrain": "cloud",
+      "seats": 0,
+      "status": "on_sale",
+      "valid_from": "2024-03",
+      "valid_to": null,
+      "price": {
+        "basis": "subscription_price",
+        "low": 15,
+        "high": 25,
+        "unit": "USD/month",
+        "as_of": "2024-03",
+        "source_ref": "S1"
+      },
+      "feature_profile": {
+        "tasks": 8,
+        "tools": 6
+      },
+      "positioning": "Low-end and team tiers",
+      "evidence_ids": [],
+      "source_refs": [
+        "S1"
+      ]
+    }
+  ],
+  "offer_events": [
+    {
+      "event_id": "EV1",
+      "offer_id": "A",
+      "event_type": "product_launched",
+      "event_time": "2024-01",
+      "observation_time": "2024-01-31",
+      "summary": "Alpha Agent A launched",
+      "source_refs": [
+        "S1"
+      ],
+      "evidence_ids": []
+    },
+    {
+      "event_id": "EV2",
+      "offer_id": "B",
+      "event_type": "price_changed",
+      "event_time": "2024-03",
+      "observation_time": "2024-03-31",
+      "summary": "Beta entered with a 15–25 USD range",
+      "response_to": "EV1",
+      "source_refs": [
+        "S1"
+      ],
+      "evidence_ids": []
+    }
+  ],
+  "price_observations": [
+    {
+      "observation_id": "P1",
+      "offer_id": "A",
+      "price_type": "subscription_price",
+      "amount": {
+        "low": 20,
+        "high": 20
+      },
+      "currency": "USD",
+      "unit": "month",
+      "geography": "CN",
+      "conditions": "monthly plan",
+      "valid_from": "2024-01",
+      "valid_to": null,
+      "source_refs": [
+        "S1"
+      ],
+      "evidence_ids": []
+    },
+    {
+      "observation_id": "P2",
+      "offer_id": "B",
+      "price_type": "subscription_price",
+      "amount": {
+        "low": 15,
+        "high": 25
+      },
+      "currency": "USD",
+      "unit": "month",
+      "geography": "CN",
+      "conditions": "tiered plans",
+      "valid_from": "2024-03",
+      "valid_to": null,
+      "source_refs": [
+        "S1"
+      ],
+      "evidence_ids": []
+    }
+  ],
+  "demand_observations": [
+    {
+      "observation_id": "D1",
+      "offer_id": "A",
+      "metric_type": "paid_users",
+      "value": 100,
+      "unit": "users",
+      "period": "2024-02",
+      "geography": "CN",
+      "channel": "all",
+      "denominator": null,
+      "metric_definition": "monthly paid users",
+      "source_refs": [
+        "S2"
+      ],
+      "evidence_ids": []
+    },
+    {
+      "observation_id": "D2",
+      "offer_id": "A",
+      "metric_type": "paid_users",
+      "value": 130,
+      "unit": "users",
+      "period": "2024-03",
+      "geography": "CN",
+      "channel": "all",
+      "denominator": null,
+      "metric_definition": "monthly paid users",
+      "source_refs": [
+        "S2"
+      ],
+      "evidence_ids": []
+    },
+    {
+      "observation_id": "D3",
+      "offer_id": "A",
+      "metric_type": "paid_users",
+      "value": 160,
+      "unit": "users",
+      "period": "2024-04",
+      "geography": "CN",
+      "channel": "all",
+      "denominator": null,
+      "metric_definition": "monthly paid users",
+      "source_refs": [
+        "S2"
+      ],
+      "evidence_ids": []
+    }
+  ],
+  "market_totals": [
+    {
+      "total_id": "T1",
+      "period": "2024-04",
+      "metric_type": "paid_users",
+      "value": 1000,
+      "unit": "users",
+      "source_refs": [
+        "S2"
+      ],
+      "evidence_ids": []
+    }
+  ],
+  "customer_choice_evidence": [
+    {
+      "evidence_id": "C1",
+      "method": "interview",
+      "sample": {
+        "size": 12,
+        "population": "developers who completed the standard task in the last 90 days",
+        "recruitment": "synthetic panel"
+      },
+      "considered_offers": [
+        "A",
+        "B"
+      ],
+      "chosen_offer": "A",
+      "rejected_offers": [
+        "B"
+      ],
+      "decision_factors": [
+        {
+          "factor": "price",
+          "importance": "high",
+          "source_refs": [
+            "S3"
+          ]
+        },
+        {
+          "factor": "task success",
+          "importance": "high",
+          "source_refs": [
+            "S3"
+          ]
+        },
+        {
+          "factor": "tool coverage",
+          "importance": "medium",
+          "source_refs": [
+            "S3"
+          ]
+        }
+      ],
+      "switching_from": "B",
+      "source_refs": [
+        "S3"
+      ],
+      "evidence_ids": [],
+      "claim_boundary": "Synthetic interviews; not a prevalence estimate"
+    }
+  ],
+  "competitive_relations": [
+    {
+      "relation_id": "R1",
+      "offer_a": "A",
+      "offer_b": "B",
+      "relation": "direct",
+      "basis": [
+        "price_overlap",
+        "customer_choice"
+      ],
+      "evidence_refs": [
+        "P1",
+        "P2",
+        "C1"
+      ],
+      "confidence": "medium",
+      "notes": "Synthetic buyers considered both for the same task"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Alpha and Beta compete for the same standard task",
+      "falsified_if": "Buyers do not consider both offers",
+      "status": "hypothesis",
+      "evidence_refs": [
+        "C1"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "CL1",
+      "statement": "Alpha and Beta have overlapping subscription prices",
+      "kind": "derived",
+      "causal_level": "not_claimed",
+      "basis": [
+        "P1",
+        "P2"
+      ],
+      "assumptions": [
+        "Both prices use the same monthly unit"
+      ],
+      "counter_evidence": [],
+      "status": "supported",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "id": "CL2",
+      "statement": "Alpha paid users increased from February to April",
+      "kind": "observed",
+      "causal_level": "temporal_association",
+      "basis": [
+        "D1",
+        "D2",
+        "D3"
+      ],
+      "assumptions": [
+        "The same metric definition applies to all three months"
+      ],
+      "counter_evidence": [],
+      "status": "supported",
+      "source_refs": [
+        "S2"
+      ]
+    }
+  ],
+  "claim_boundaries": [
+    "Synthetic fixture only; no real market conclusion",
+    "Price overlap does not prove switching",
+    "Paid-user growth is not attributed to Beta's entry"
+  ],
+  "links": {
+    "chain_ids": [],
+    "business_node_refs": [],
+    "opportunity_map_refs": [
+      "market_and_alternatives"
+    ]
+  }
+}

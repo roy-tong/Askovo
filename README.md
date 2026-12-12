@@ -37,9 +37,10 @@ Research design and judgment are increasingly covered by general LLMs. Real rese
 ## What you get
 
 - **Discover the Demand.** Find real user needs instead of summarizing what is already known.
-- **Understand the Market.** Map users, competitors, substitutes and unmet demand.
+- **Understand the Market.** Map users, competitors, substitutes and unmet demand — and reconstruct how offers, prices and demand moved over time.
 - **Validate the Hypothesis.** Reduce product uncertainty through actual research and experiments.
 - **Improve the Decision.** Turn research into product scope, trade-offs and resource choices.
+- **Plan the Portfolio.** Compare products, charters, shared capabilities and a 12-month roadmap.
 
 ### Three research services
 
@@ -83,7 +84,7 @@ Run the offline sample first:
 
 <!--OVO:askovo-stable-->
 ```bash
-pipx install askovo==2.38.0
+pipx install askovo==2.39.0
 askovo demo
 ```
 <!--/OVO:askovo-stable-->
