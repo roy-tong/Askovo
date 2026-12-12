@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Optional test dependencies
-        run: python3 -m pip install 'ovo-lab>=0.20.0' 'openpyxl>=3.1,<4' 'PyYAML>=6,<7'
+        run: python3 -m pip install 'ovo-lab>=1.0.0' 'openpyxl>=3.1,<4' 'PyYAML>=6,<7'
       - name: Unit and regression tests
         run: python3 -m unittest discover -s tests -v
       - name: Synthetic sample gate
@@ -68,8 +68,10 @@ jobs:
           /tmp/askovo-wheel-venv/bin/askovo demo --story fullstack
           /tmp/askovo-wheel-venv/bin/askovo --help > /tmp/askovo-help.txt
           grep -q 'queue' /tmp/askovo-help.txt
-          /tmp/askovo-wheel-venv/bin/askovo-mcp --tools > /tmp/askovo-tools.json
+          ASKOVO_MCP_PROFILE=full /tmp/askovo-wheel-venv/bin/askovo-mcp --tools > /tmp/askovo-tools.json
           python3 -c 'import json; d=json.load(open("/tmp/askovo-tools.json")); assert "askovo_plan" in {tool["name"] for tool in d["tools"]}'
+          ASKOVO_MCP_PROFILE=task /tmp/askovo-wheel-venv/bin/askovo-mcp --tools > /tmp/askovo-task-tools.json
+          python3 -c 'import json; d=json.load(open("/tmp/askovo-task-tools.json")); names={tool["name"] for tool in d["tools"]}; assert len(names)==10 and "askovo_do" in names and "askovo_roles" not in names'
           /tmp/askovo-wheel-venv/bin/python -c 'import askovo; from pathlib import Path; assert not (Path(askovo.__file__).parent / "runtime/scripts/mcp_server.py").exists()'
 
   shared-consumer:

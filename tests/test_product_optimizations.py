@@ -33,6 +33,7 @@ def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
 def run_mcp(*requests: dict) -> list[dict]:
     env = os.environ.copy()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["ASKOVO_MCP_PROFILE"] = "full"
     completed = subprocess.run(
         [sys.executable, str(MCP)],
         input="\n".join(json.dumps(request) for request in requests) + "\n",

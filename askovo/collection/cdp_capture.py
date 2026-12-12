@@ -48,6 +48,16 @@ from askovo.core.paths import (
 )
 from askovo.evidence.ingest import _hash_author
 
+#: Exact scripts a read-only capture session may execute. The shared runtime
+#: refuses any other script instead of trusting a ``mutating=False`` flag.
+_READ_SCRIPTS = tuple(dict.fromkeys(
+    tuple(CDP_EXTRACTORS.values()) + (
+        CDP_EXTRACTOR,
+        CDP_PAGE_EXTRACTOR,
+        "window.scrollBy(0, Math.max(700, Math.floor(window.innerHeight * 0.85)))",
+    )
+))
+
 
 def capture_page(
     study_dir: Path,
@@ -107,7 +117,7 @@ def capture_page(
     try:
         ws_url = cdp_existing_page(cdp_base, url) if attach_existing else cdp_new_page(cdp_base, url)
         client = CDPClient(_WebSocket(ws_url))
-        session = open_cdp_session(client, site=url)
+        session = open_cdp_session(client, site=url, read_scripts=_READ_SCRIPTS)
         if session is not None:
             session.cdp_call("Runtime.enable")
         else:
@@ -390,7 +400,7 @@ def collect_cdp(
     try:
         ws_url = cdp_existing_page(cdp_base, url) if attach_existing else cdp_new_page(cdp_base, url)
         client = CDPClient(_WebSocket(ws_url))
-        session = open_cdp_session(client, site=url)
+        session = open_cdp_session(client, site=url, read_scripts=_READ_SCRIPTS)
         if session is not None:
             session.cdp_call("Runtime.enable")
         else:

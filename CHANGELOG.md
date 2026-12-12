@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.37.0 — 2026-12-12
+
+### Added
+
+- `ASKOVO_MCP_PROFILE=task` host surface (10 task/control/evidence tools) while keeping the full debug surface.
+- Read-only CDP capture pins its exact extractor scripts in `ReadScriptCatalog`; arbitrary page scripts are refused.
+
+### Changed
+
+- Requires `ovo-lab>=1.0.0`; shared runtime grant and no-retry semantics are enforced for browser work.
+
+### Verification
+
+- 1265 tests pass (1 skipped); CDP/read-session and MCP profile tests pass.
+- Boundary: research workbench; real recruitment and external evidence still require independent authorization.
+
 ## 2.36.0 — 2026-12-11
 
 ### Changed

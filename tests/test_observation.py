@@ -361,8 +361,11 @@ class ObservationCliTest(unittest.TestCase):
             path = Path(tmp) / "obs.json"; path.write_text(json.dumps(observation()), encoding="utf-8")
             request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
                 "name": "askovo_observation", "arguments": {"action": "validate", "file": str(path)}}}
+            import os
+
             run = subprocess.run([sys.executable, str(ROOT / "skills/askovo/scripts/askovo_mcp.py")],
-                                 input=json.dumps(request) + "\n", capture_output=True, text=True)
+                                 input=json.dumps(request) + "\n", capture_output=True, text=True,
+                                 env=dict(os.environ, ASKOVO_MCP_PROFILE="full"))
             response = json.loads(run.stdout.strip())
             payload = json.loads(response["result"]["content"][0]["text"])
             self.assertEqual(0, payload["exit_code"])

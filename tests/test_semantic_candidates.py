@@ -875,9 +875,12 @@ class SemanticCliTests(SemanticFixture):
         self.assertEqual(1, payload["exported_count"])
 
     def test_mcp_exposes_semantic_tools(self) -> None:
+        import os
+
         completed = subprocess.run(
             [sys.executable, str(MCP), "--tools"],
-            check=False, capture_output=True, text=True, timeout=120)
+            check=False, capture_output=True, text=True, timeout=120,
+            env=dict(os.environ, ASKOVO_MCP_PROFILE="full"))
         self.assertEqual(0, completed.returncode, completed.stderr)
         tools = {tool["name"]: tool for tool in json.loads(completed.stdout)["tools"]}
         self.assertIn("askovo_semantic", tools)

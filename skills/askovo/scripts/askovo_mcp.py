@@ -24,12 +24,25 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+try:
+    from .mcp_instructions import SERVER_INSTRUCTIONS
+    from .mcp_profile import allows as _profile_allows
+    from .mcp_profile import visible_tools as _visible_tools
+except ImportError:  # direct script execution
+    from mcp_instructions import SERVER_INSTRUCTIONS
+    from mcp_profile import allows as _profile_allows
+    from mcp_profile import visible_tools as _visible_tools
+
 # Run both from a Git checkout and from the bundled askovo/runtime/scripts.
 # The standalone MCP entry must locate the shared package, not duplicate it.
 _PACKAGE_PARENT = HERE.parents[2]
@@ -48,36 +61,8 @@ SERVER_NAME = "askovo"
 SERVER_VERSION = askovo_cli.ASKOVO_VERSION
 DEFAULT_PROTOCOL_VERSION = "2025-06-18"
 SUPPORTED_PROTOCOL_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18"}
-SERVER_INSTRUCTIONS = (
-    "Askovo product and business reasoning, deterministic surface for product managers, user "
-    "researchers, user operations, market analysis, requirements analysis and business analysis. "
-    "Start with askovo_route or askovo_do across software / hardware / consumer / automotive / "
-    "mobile. The primary spine is scene -> user -> pain -> need -> feature -> product -> business; "
-    "collection and analysis only support weak nodes and inferences. askovo_roles provides 80 role "
-    "contracts, KPI/SOP/templates, 11 industry overlays and orchestration-only study workbenches. "
-    "(1) askovo_do scaffolds the study and product-reasoning.json; askovo_roles scaffold explicitly creates the bound role workbench; (2) askovo_chain renders the "
-    "reasoning canvas; (3) askovo_platforms and askovo_collect gather permitted supporting "
-    "material; (4) askovo_analyze describes it; optional semantic=true adds constrained unverified "
-    "candidates with exact quotes and a critic pass, never evidence levels or conclusions; "
-    "askovo_semantic lists/validates candidates and exports only CLI-reviewed E2 collected statements; "
-    "semantic accept/reject is human-only in the CLI; (5) askovo_audit checks product/business "
-    "rationales, evidence gates and per-claim verdicts; (6) askovo_deliver assembles the "
-    "business plan (plan), corpus analysis (analysis), chain-led memo, MRD, PRD, BRD, ops or tracker. Legacy text/platform planning remains available as "
-    "askovo_plan; askovo_check remains the low-level gate command. "
-    "askovo_decide_start / askovo_decide_status / askovo_decide_result track one decision question "
-    "as a task over the same loop (dry run by default; decide never authorizes or assesses). "
-    "askovo_primary_research exposes local survey/landing/prototype/diary create, import, status and export plus explicit token invitations and source-bound deployment; serve, "
-    "public recruitment and candidate accept/reject remain outside MCP. "
-    "askovo_research_watch creates and explicitly ticks durable local decision-review watches; execute reuses a separately authorized research run before review; "
-    "no path is a daemon, automatically authorizes collection, promotes evidence or rewrites decisions. "
-    "exit codes: 1 = failed gate or claim exceeding evidence, 3 = no feasible platform or "
-    "adapter, 4 = safety/ethics gate not acknowledged. These are research statuses to report, "
-    "never reasons to substitute a commercial provider, merchant API, saved login, internal "
-    "endpoint, or browser automation. Records are not users; convenience samples do not "
-    "support prevalence or market-size claims. For judgment rules read the Skill, not just "
-    "these tools."
-)
 PLATFORMS = ("reddit", "x", "youtube", "amazon", "jd", "taobao", "kickstarter")
+
 STAGES = askovo_cli.STAGES
 
 _PLATFORM_TYPES_TEXT = "comma-separated: forum,social,video,ecommerce,crowdfunding"
@@ -1861,9 +1846,14 @@ def _handle_request(message: dict[str, Any]) -> str:
     if method == "ping":
         return _jsonrpc_result(request_id, {})
     if method == "tools/list":
-        return _jsonrpc_result(request_id, {"tools": TOOLS})
+        return _jsonrpc_result(request_id, {"tools": _visible_tools(TOOLS)})
     if method == "tools/call":
         name = str(params.get("name", ""))
+        if name in {tool.get("name") for tool in TOOLS} and not _profile_allows(TOOLS, name):
+            return _jsonrpc_error(
+                request_id, -32601,
+                "tool %s is not exposed by ASKOVO_MCP_PROFILE=task "
+                "(set ASKOVO_MCP_PROFILE=full for internal tools)" % name)
         arguments = params.get("arguments")
         if not isinstance(arguments, dict):
             arguments = {}
@@ -1973,7 +1963,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     if args.tools:
-        print(json.dumps({"tools": TOOLS}, ensure_ascii=False, indent=2))
+        print(json.dumps({"tools": _visible_tools(TOOLS)}, ensure_ascii=False, indent=2))
         return 0
     return serve(sys.stdin, sys.stdout)
 

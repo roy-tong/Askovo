@@ -13,8 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 MCP_SERVER = ROOT / "skills/askovo/scripts/askovo_mcp.py"
 
 
-def run_mcp(*requests: dict) -> list[dict]:
+def run_mcp(*requests: dict, profile: str = "full") -> list[dict]:
+    import os
+
     lines = "\n".join(json.dumps(request) for request in requests) + "\n"
+    env = dict(os.environ)
+    if profile:
+        env["ASKOVO_MCP_PROFILE"] = profile
+    else:
+        env.pop("ASKOVO_MCP_PROFILE", None)
     completed = subprocess.run(
         [sys.executable, str(MCP_SERVER)],
         input=lines,
@@ -22,6 +29,7 @@ def run_mcp(*requests: dict) -> list[dict]:
         capture_output=True,
         text=True,
         timeout=120,
+        env=env,
     )
     return [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
 
@@ -53,9 +61,12 @@ class AskvoMcpServerTests(unittest.TestCase):
             self.assertFalse((study / "02-data" / "verify-log.jsonl").exists())
 
     def test_package_entry_forwards_tools_flag(self) -> None:
+        import os
+
         completed = subprocess.run(
             [sys.executable, str(ROOT / "askovo/mcp.py"), "--tools"],
             check=False, capture_output=True, text=True, timeout=120,
+            env=dict(os.environ, ASKOVO_MCP_PROFILE="full"),
         )
         self.assertEqual(0, completed.returncode, completed.stderr)
         tools = json.loads(completed.stdout)["tools"]
@@ -388,6 +399,37 @@ class AskvoMcpServerTests(unittest.TestCase):
             refused = responses[4]
             self.assertIn("sync stays CLI-only",
                           json.dumps(refused, ensure_ascii=False))
+
+class AskvoMcpProfileTests(unittest.TestCase):
+    def test_default_profile_exposes_only_the_host_facing_entry_points(self) -> None:
+        import os
+
+        lines = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n"
+        env = dict(os.environ)
+        env.pop("ASKOVO_MCP_PROFILE", None)
+        done = subprocess.run([sys.executable, str(MCP_SERVER)], input=lines,
+                              capture_output=True, text=True, timeout=120, env=env)
+        payload = json.loads(done.stdout.splitlines()[-1])
+        names = {row["name"] for row in payload["result"]["tools"]}
+        self.assertEqual(10, len(names))
+        self.assertIn("askovo_do", names)
+        self.assertIn("askovo_decide_result", names)
+        self.assertNotIn("askovo_roles", names)
+        self.assertNotIn("askovo_queue_run", names)
+
+    def test_default_profile_refuses_hidden_tools(self) -> None:
+        import os
+
+        lines = json.dumps({
+            "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "askovo_roles", "arguments": {"action": "list"}}}) + "\n"
+        env = dict(os.environ)
+        env.pop("ASKOVO_MCP_PROFILE", None)
+        done = subprocess.run([sys.executable, str(MCP_SERVER)], input=lines,
+                              capture_output=True, text=True, timeout=120, env=env)
+        payload = json.loads(done.stdout.splitlines()[-1])
+        self.assertEqual(-32601, payload["error"]["code"])
+
 
 if __name__ == "__main__":
     unittest.main()

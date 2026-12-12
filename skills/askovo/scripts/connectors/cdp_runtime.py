@@ -65,36 +65,60 @@ def _shared_browser():
     return _shared_runtime("browser")
 
 
+def _authorization(shared, product: str, site: str, token: str, read_scripts=()):
+    if not str(token or "").strip():
+        return None
+    return shared.AuthorizationGrant.issue(
+        grant_id="%s:%s" % (product, token), issuer=product, product=product,
+        site=site,
+        allowed_actions=("tabs", "navigate", "wait_for", "scroll", "read", "download",
+                         "screenshot", "fill", "click", "keys", "submit", "evaluate",
+                         "query", "cdp_call"),
+        allowed_script_hashes=tuple(shared.script_sha256(script)
+                                    for script in read_scripts),
+        allowed_cdp_methods=("*",),
+        ttl_seconds=3600,
+    )
+
+
 def session_for(page, *, scope="read_only", site="unknown", product="askovo",
-                authorization_token=""):
+                authorization_token="", read_scripts=()):
     """Wrap one Playwright page in the shared scoped session.
 
     Research collection defaults to ``read_only``; a write scope must carry an
-    explicit authorization token.
+    explicit grant, built here from the named authorization window.
     """
     shared = _shared_browser()
     BrowserSession = shared.BrowserSession
     PlaywrightPageTransport = shared.PlaywrightPageTransport
 
     token = authorization_token or os.environ.get("ASKOVO_WRITE_AUTHORIZATION", "")
+    grant = _authorization(shared, product, site, token, read_scripts) \
+        if scope == "write_authorized" else None
+    catalog = shared.ReadScriptCatalog(read_scripts) if read_scripts else None
     return BrowserSession(
         PlaywrightPageTransport(page), product=product, scope=scope, site=site,
-        authorization_token=token,
+        authorization_grant=grant, read_script_catalog=catalog,
     )
 
 
 def cdp_session_for(client, *, scope="read_only", site="unknown", product="askovo",
-                    authorization_token="", audit=None, lane_lock=None):
+                    authorization_token="", audit=None, lane_lock=None,
+                    read_scripts=()):
     """Wrap a loopback CDP client in the shared scoped ``BrowserSession``."""
     browser_mod = _shared_browser()
     cdp_mod = _shared_runtime("cdp")
     token = authorization_token or os.environ.get("ASKOVO_WRITE_AUTHORIZATION", "")
+    grant = _authorization(browser_mod, product, site, token, read_scripts) \
+        if scope == "write_authorized" else None
+    catalog = browser_mod.ReadScriptCatalog(read_scripts) if read_scripts else None
     return browser_mod.BrowserSession(
         cdp_mod.CDPClientTransport(client),
         product=product,
         scope=scope,
         site=site,
-        authorization_token=token,
+        authorization_grant=grant,
+        read_script_catalog=catalog,
         audit=audit,
         lane_lock=lane_lock,
     )
