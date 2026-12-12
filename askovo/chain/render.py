@@ -124,6 +124,8 @@ def _business_detail_lines(chain: dict[str, Any], business_view: bool = False) -
                 lines.append(f"- 成功指标：{'；'.join(labels)}")
         if business.get("market_estimates"):
             lines.append("- 市场口径：已登记，见附录。")
+        if business.get("dynamic_market"):
+            lines.append("- 动态市场：已关联 `04-findings/dynamic-market.json`，见 MRD。")
         if business.get("unit_economics_inputs"):
             lines.append("- 单位经济输入：已登记，见附录。")
     else:

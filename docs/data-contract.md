@@ -24,6 +24,8 @@ study/
 │   └── gold-set.jsonl            人工金标（用于校准）
 ├── 04-findings/
 │   ├── product-reasoning.json    场景→用户→痛点→需求→特性→产品→商业推理链
+│   ├── dynamic-market.json       动态市场结构：产品时间轴、价格/需求观测、判断
+│   ├── product-portfolio.json    IPD 产品组合：市场、Charter、需求、能力、路线图
 │   ├── signals.json              signals 生成
 │   ├── demand-judgments.json     需求判断台账
 │   └── lexicon-yield.json        命名前研究产物
@@ -84,6 +86,48 @@ business 使用 `market_definition`、`geographies`、`time_window`、`included_
 节点证据必须是 linked judgment 已登记证据的子集：scene/user/pain/need 只能引用 problem 或 counter；feature 只能引用 solution 或 counter；product 只能引用 solution、commercial 或 counter；business 只能引用 commercial 或 counter。节点 validated 还需满足对应 E-level；decided chain 要求七节点 validated、linked judgment validated、反证与替代解释齐全，并要求商业门与优先级记录。嵌套引用同样受约束：`segments[].evidence_ids` 可用 problem/commercial/counter 中与细分相关的已登记证据，`pricing[].evidence_ids` 可用 solution/commercial/counter，`change_log[].reason_evidence_ids` 必须是该 judgment 四个证据组之一的已登记证据；三者都必须存在且 context_key 一致。
 
 `decided` 只记录当前产品/商业选择，不表示发布就绪、实验因果或商业成功。完整语义见[产品推理主链](product-reasoning.md)。
+
+## dynamic-market.json
+
+`askovo market` 维护的 study 级支撑工件，schema `askovo.dynamic-market/1`。它不替代 `product-reasoning.json`，而是把市场侧证据组织成可计算的观察与推断。
+
+| 区块 | 说明 |
+|---|---|
+| `market_scope` | 类别、定义、地理、目标细分、JTBD、时间窗、比较单位、价格口径、需求口径、竞争集合、焦点产品 |
+| `offers` | 产品/套餐/配置的历史状态：`offer_id`、公司、产品、`own`、`valid_from/valid_to`、价格带、特征、来源 |
+| `offer_events` | 发布、退市、降价、功能、渠道、竞争响应等事件；同时记录 `event_time` 与 `observation_time` |
+| `price_observations` | list/transaction/subscription/usage/TCO 价格；金额区间、币种、单位、条件、有效期、来源 |
+| `demand_observations` | 指标类型、值、单位、期间、渠道、分母、指标定义、来源 |
+| `market_totals` | 同期市场总量，用于计算份额；没有总量时份额为 null |
+| `customer_choice_evidence` | 考虑集、选择、放弃、决策因素、样本、来源 |
+| `competitive_relations` | Direct / Adjacent / Substitute / Emerging / Status Quo，附依据与置信度 |
+| `hypotheses` / `claims` | 可证伪假设；判断分 observed / derived / inferred / unknown，因果分三层 |
+| `claim_boundaries` | 该工件不能证明什么 |
+| `links` | 关联的 chain、business 节点和机会地图层 |
+| `derived` | CLI 计算的价格重叠、自有阶梯、相对空档、需求摘要、份额、价值地图、响应地图与警告 |
+
+`askovo check --stage full` 会校验该文件；`business.dynamic_market` 可选引用 `ref`、`claim_ids` 和 `status`。报告 `06-report/dynamic-market.md` 存在但没有 business 引用时给出 `dynamic_market_link` 警告。
+
+## product-portfolio.json
+
+`askovo portfolio` 维护的 study 级产品组合工件，schema `askovo.product-portfolio/1`。它把 IPD 的 Market Management、Portfolio Management、Customer Requirements、Product Development 四个视角落成可校验结构。
+
+| 区块 | 说明 |
+|---|---|
+| `portfolio_scope` | 组合 ID、名称、负责人、时间窗、产品、共享资产、决策节奏 |
+| `sources[]` | 来源 ID、类型、标题、链接、访问时间 |
+| `markets[]` | 市场定义、买方角色、购买过程、竞争、证据状态 |
+| `products[]` | 产品阶段、市场、目标客户、问题、价值、产品边界、非目标、商业模式、投资假设、证据、状态 |
+| `requirements[]` | 客户分群、JTBD、痛点、需求、优先级、证据、状态 |
+| `capabilities[]` | 能力、服务产品、共享/独占、成熟度、依赖、证据 |
+| `roadmap[]` | 0–3/3–6/6–12/12m+ 举措、能力、依赖、成功指标、投入、状态 |
+| `decisions[]` | 组合决策、选项、建议、理由、负责人、日期、状态、证据 |
+| `claims[]` / `hypotheses[]` | 判断类型、因果层级、依据、假设、反证、状态 |
+| `claim_boundaries[]` | 该组合研究不能证明什么 |
+| `links` | 关联的 decision chain 与产品仓库 |
+| `derived` | CLI 计算的组合地图、共享能力、Charter 缺口、路线图分组、决策汇总与警告 |
+
+`askovo portfolio validate` 做结构校验；`derive` 计算派生视图；`render` 写 `06-report/product-portfolio.md`。它不替代 `product-reasoning.json`，也不做市场规模估算。
 
 ## study.json
 

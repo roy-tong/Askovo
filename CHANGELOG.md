@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.39.0 — 2026-12-12
+
+### Added
+
+- `askovo market init/validate/derive/render/status` and the `askovo.dynamic-market/1` study artifact: market scope, offer timeline, price/demand observations, market totals, customer-choice evidence, competitive relations, hypotheses/claims and five Markdown views.
+- Optional `business.dynamic_market` link with `dynamic_market` / `dynamic_market_link` audit checks; MRD includes a dynamic-market section when the artifact exists.
+- `examples/dynamic-market-sample/` synthetic fixture; `docs/dynamic-market.md` and `skills/askovo/references/dynamic-market.md`.
+- `askovo portfolio init/validate/derive/render/status` and the `askovo.product-portfolio/1` artifact: portfolio scope, markets, product charters, customer requirements, capabilities, roadmap and decisions; `docs/product-portfolio.md` and `skills/askovo/references/product-portfolio.md`.
+
+### Verification
+
+- `python3 -m unittest tests.test_dynamic_market -v` (20 tests).
+- `python3 -m unittest tests.test_product_portfolio -v` (13 tests).
+- Full suite: 1298 tests pass (1 skipped).
+
 ## 2.38.0 — 2026-12-12
 
 ### Changed

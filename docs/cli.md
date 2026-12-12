@@ -31,6 +31,8 @@ askovo --help
 | `chain <study>` | 生成/渲染“场景→用户→痛点→需求→特性→产品→商业”推理链 | 0/2 |
 | `economics <study>` | business 节点单位经济投影（算术投影，null=未知） | 0/2 |
 | `psm <study> --input <csv>` | van Westendorp 价格敏感度四问分析 | 0/1/2 |
+| `market init/validate/derive/render/status <study>` | 动态市场结构：产品时间轴、价格/需求观测、竞争关系与五视图 | 0/1/2 |
+| `portfolio init/validate/derive/render/status <study>` | IPD 产品组合：市场、Charter、需求、能力、路线图与决策 | 0/1/2 |
 | `instruments <study>` | 生成访谈/观察/任务/感官/价格/Beta/安全工具包 | 0/2 |
 | `import <study> <file>` | 导入 JSONL/CSV/文本为证据 | 0/2 |
 | `codebook <study>` | 生成六类结论的编码本 | 0/2 |
@@ -521,6 +523,32 @@ askovo psm ./study --input pricing-survey.csv --currency CNY
 `economics` 从 business 节点的 `pricing` 与 `unit_economics_inputs` 做确定性算术投影，写 `06-report/unit-economics.md`：只对**数值、单位匹配、带 source_ref** 的输入计算；“成本类”合计仅按名称匹配（cost/成本/费用）作为指示性结果；null 表示未知不是零；缺来源的数值列出缺口不进入计算。`pricing` 可选声明 `volume` 与 `revenue`：两者都在时校验“单价×数量=收入”，只给 `volume` 时反算收入，只给 `revenue` 时反算数量，反算结果标注为计算值而非声明值。数值校验用 Decimal，容差取绝对值 0.01 与相对值 0.5% 中的较大者；声明的毛利、毛利率、ROI 与计算值不一致时**只报告，不替用户改数**，报告和 `askovo check` 的 `unit_economics` warn 会列出差异。它是算术检查，不是商业证明——E4/E5 商业证据、财务评审与人工决策独立进行。
 
 `psm` 读取四问 CSV（列名 `too_cheap/cheap/expensive/too_expensive`，也接受 太便宜/便宜/贵/太贵），剔除“太便宜≤便宜≤贵≤太贵”不成立的行，计算 PMC/OPP/IDP/PME 交点与可接受区间，写 `06-report/pricing-psm.md`。**PSM 是陈述意向，不是付费行为**：结果不能直接作为商业节点 validated 证据，竞品标价也不是自有定价证据。问卷可用 `instruments` 的价格工具包生成。
+
+## market（动态市场结构）
+
+```bash
+askovo market init ./study
+askovo market validate ./study
+askovo market derive ./study
+askovo market render ./study
+askovo market status ./study
+```
+
+`market` 维护 `04-findings/dynamic-market.json`（`askovo.dynamic-market/1`）：市场边界、产品时间轴、价格观测、需求观测、市场总量、消费者选择证据、竞争关系、假设与判断。`init` 生成空模板；`validate` 做结构校验；`derive` 计算价格重叠、自有阶梯、相对空档、需求摘要、份额、价值地图与响应地图；`render` 写 `06-report/dynamic-market.md` 五视图；`status` 输出计数、缺口、下一步动作与警告。
+
+价格口径（指导价/成交价/订阅价/按量价/TCO）和需求口径（批发/交付/零售/上险/收入/付费用户）必须在 `market_scope` 声明；跨口径需要 override 理由。`askovo check --stage full` 会检查该工件，并在报告存在但没有 `business.dynamic_market.ref` 时给出 `dynamic_market_link` 警告。详见[动态市场结构研究](dynamic-market.md)。
+
+## portfolio（IPD 产品组合）
+
+```bash
+askovo portfolio init ./study
+askovo portfolio validate ./study
+askovo portfolio derive ./study
+askovo portfolio render ./study
+askovo portfolio status ./study
+```
+
+`portfolio` 维护 `04-findings/product-portfolio.json`（`askovo.product-portfolio/1`）：组合边界、市场、产品 Charter、客户需求、能力地图、路线图和组合决策。`derive` 计算组合地图、共享能力、Charter 缺口、路线图分组和决策汇总；`render` 写 `06-report/product-portfolio.md` 七视图；`status` 输出计数、缺口、下一步动作和警告。它不做市场规模估算，也不替代单产品七节点链。详见[产品组合研究](product-portfolio.md)。
 
 ## boundary / cost / signoff（F2 边界审计 · F4 核验计量 · F3 签收页）
 

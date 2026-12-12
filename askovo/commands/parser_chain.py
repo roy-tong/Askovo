@@ -351,6 +351,30 @@ def register_chain_parsers(subparsers: argparse._SubParsersAction) -> None:
     psm_parser.add_argument("--currency", default="未注明币种", help="currency label for the report only")
     psm_parser.set_defaults(func=sure_engine.cli_psm)
 
+    market_parser = subparsers.add_parser(
+        "market",
+        help="dynamic market structure: offer timeline, price/demand evidence, competitive relations",
+    )
+    market_sub = market_parser.add_subparsers(dest="market_action", required=True)
+    for action in ("init", "validate", "derive", "render", "status"):
+        action_parser = market_sub.add_parser(action)
+        action_parser.add_argument("study_dir")
+        if action == "init":
+            action_parser.add_argument("--force", action="store_true")
+        action_parser.set_defaults(func=sure_engine.cli_market)
+
+    portfolio_parser = subparsers.add_parser(
+        "portfolio",
+        help="IPD product portfolio: markets, charters, requirements, capabilities and roadmap",
+    )
+    portfolio_sub = portfolio_parser.add_subparsers(dest="portfolio_action", required=True)
+    for action in ("init", "validate", "derive", "render", "status"):
+        action_parser = portfolio_sub.add_parser(action)
+        action_parser.add_argument("study_dir")
+        if action == "init":
+            action_parser.add_argument("--force", action="store_true")
+        action_parser.set_defaults(func=sure_engine.cli_portfolio)
+
     decision_parser = subparsers.add_parser(
         "decision",
         help="record, adopt, list and replay decisions; adoption is a separate owner receipt",

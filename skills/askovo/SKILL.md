@@ -14,6 +14,8 @@ askovo is an AI-native product research and validation service for product manag
 | The user asks | Service | Seven-node chain |
 | --- | --- | --- |
 | 市场有没有机会 / should we enter this market | Market and substitute research | optional — run it once the answer becomes a build/entry decision |
+| 这个市场过去怎么变 / how did the market evolve | Dynamic market structure research | optional — business node when it becomes a decision |
+| 多产品组合怎么排优先级 / which product should lead | IPD product portfolio research | optional — portfolio view across chains |
 | 为什么用户不用 / activation or retention dropped | Behavior, feedback and churn analysis | not required; keep only the scene→pain→need nodes the diagnosis needs |
 | 用户要求加这个功能 | Jobs-to-be-Done plus behavior validation | need→feature nodes only |
 | 先做哪个功能 | Opportunity comparison | feature/product nodes |
@@ -35,6 +37,10 @@ Developers stepping into full-stack roles start from [references/fullstack-devel
 **Expression rule (business deliverables)**: when the audience is a business user (PM, user researcher, market manager), the narrative is the business logic — scenes, personas, pains, demands, features, product form, GTM. Name who does what and the business result; titles state a judgment, not a topic. Remove empty claims (赋能 / 助力 / 打造 / 闭环 / 抓手 / 全链路 / 端到端 / 生态 / 护城河 / 无缝 / 一站式 / 强大 / 领先) and translationese (「基于…通过…实现…」「对于…而言」「在…方面」「进行了…」「实现了…的提升」). Judgments are supported by "data basis" lines and verbatim user voices, never by evidence codes (`E2`, `needs-validation`, `context_key`); those belong in the method archive. `deliver` attaches a `language_review` to business projections and blocks `plan` / `needs` / `memo` / `report` on engine terms. A section without collected data says so plainly ("no collected data yet" means not researched yet, not no demand) — substance over form.
 
 The canonical artifact is `04-findings/product-reasoning.json`; read [references/product-reasoning.md](references/product-reasoning.md) before creating or changing it. Every feature needs a solution-neutral need and explicit rationale; every product needs scope, non-goals, and acceptance criteria; every business node needs a market boundary, payer, price/cost hypotheses, unit-economics inputs, success metrics, and a resource gate. Evidence supports reasoning; it does not replace it.
+
+When the question is about market evolution, price-band coverage, competitive response or whether a move produced a result, read [references/dynamic-market.md](references/dynamic-market.md) and use `askovo market ...`. It organizes market-side evidence into an offer timeline, price/demand observations, customer-choice evidence and explicit claims; it does not replace the business node's E4+/E5 evidence or create a second market truth.
+
+When the question spans multiple products or business lines — which market to enter, which product to fund first, which capabilities are shared, or what each product should become in the next 12 months — read [references/product-portfolio.md](references/product-portfolio.md) and use `askovo portfolio ...`. It records markets, product charters, customer requirements, capabilities, roadmap and portfolio decisions; it does not replace a single product's chain or become an enterprise project-management system.
 
 The same deterministic operations are available as MCP tools via [scripts/askovo_mcp.py](scripts/askovo_mcp.py) for MCP-first agents; this Skill remains the source of judgment, mode selection, and safety boundaries regardless of the entry point. Read-only projections (`askovo_page`, `askovo_brief`, `askovo_delta show|status`) are exposed too; named human review, `delta sync/approve` and `experiment serve` stay CLI-only.
 

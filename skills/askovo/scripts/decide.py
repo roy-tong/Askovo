@@ -38,7 +38,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import decision_brief
+import contracts as _c01_contracts, decision_brief
 import decision_review
 import research_delta
 import research_loop
@@ -1260,7 +1260,7 @@ def status(workspace: Path, task_id: str) -> Dict[str, Any]:
     pending_effects = str(task.get("state")) in ("collecting", "interrupted")
     refs = _artifact_refs(workspace, task)
     gaps = _gap_view(study_dir, loop_summary)
-    return {
+    return _c01_contracts.attach_status_c01({
         "schema": SCHEMA,
         "task_id": task.get("task_id"),
         "state": task.get("state"),
@@ -1284,7 +1284,7 @@ def status(workspace: Path, task_id: str) -> Dict[str, Any]:
         "study_dir": str(study_dir) if task.get("study") else None,
         "state_detail": detail if detail else None,
         "log_path": str(_log_path(workspace, str(task.get("task_id")))),
-    }
+    }, workspace, task)
 
 
 # --------------------------------------------------------------------------- #

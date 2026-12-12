@@ -16,7 +16,7 @@ CLI_COMMANDS = {
     "methods", "method-check", "catalog", "platforms", "capture", "collect", "research", "loop",
     "analyze", "answer", "instruments", "import", "queue",
     "codebook", "chain", "chain-node", "demand-judgment", "evidence", "study", "context",
-    "observation", "semantic", "metric", "economics", "psm", "decision", "followup", "decide",
+    "observation", "semantic", "metric", "economics", "psm", "market", "portfolio", "decision", "followup", "decide",
     "issues", "proof", "brief", "delta", "page", "deliver", "boundary", "cost", "roles",
     "doctor", "audit", "review", "check", "connectors", "experiment",
     "stage", "label", "build", "watch",

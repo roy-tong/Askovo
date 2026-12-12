@@ -22,7 +22,7 @@ Askovo works independently. The host agent chooses the research path; Askovo sup
 
 ```bash
 # Stable
-<!--OVO:askovo-stable-->pipx install askovo==2.38.0
+<!--OVO:askovo-stable-->pipx install askovo==2.39.0
 askovo demo<!--/OVO:askovo-stable-->
 askovo do "Should we rebuild onboarding for small teams?" --domain software --dry-run
 
@@ -33,6 +33,8 @@ askovo decide brief TASK_ID --format md
 
 # Existing study
 askovo audit STUDY
+askovo market render STUDY
+askovo portfolio render STUDY
 askovo deliver STUDY --kind decision
 askovo proof export STUDY --out NEW_DIR --by REVIEWER
 ```

@@ -13,6 +13,7 @@ from askovo.chain.render import (
     _markdown_cell,
     _missing_fields,
 )
+from askovo.market.dynamic_market_render import render_mrd_section
 
 
 BRD_FIELD_GUIDE: dict[str, tuple[str, str]] = {
@@ -114,7 +115,7 @@ def _brd_decision_lines(data: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _mrd_lines(data: dict[str, Any]) -> list[str]:
+def _mrd_lines(data: dict[str, Any], study_dir: Path | None = None) -> list[str]:
     lines = ["## 2. MRD 市场研究与分析", ""]
     chains = data.get("chains", [])
     for chain in chains if isinstance(chains, list) else []:
@@ -148,6 +149,14 @@ def _mrd_lines(data: dict[str, Any]) -> list[str]:
             impact, action = MRD_FIELD_GUIDE[label]
             lines.append(f"- {label}：{_gap_or_value(value, impact, action)}")
         lines.append("")
+    if study_dir is not None:
+        market_path = study_dir / "04-findings" / "dynamic-market.json"
+        if market_path.is_file():
+            try:
+                market_data = json.loads(market_path.read_text(encoding="utf-8"))
+                lines.extend(render_mrd_section(market_data))
+            except (OSError, json.JSONDecodeError):
+                lines.extend(["### 动态市场结构", "", "动态市场文件无法解析，未纳入 MRD。", ""])
     lines.extend(
         [
             "MRD 是商业节点中市场部分的候选基线与选择视图；它不证明用户需求、产品成功或精确市场规模。",

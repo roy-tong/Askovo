@@ -117,6 +117,7 @@ CHAIN_NODE_FIELD_TYPES = {
     "included_markets": list, "excluded_markets": list, "target_segment": str,
     "segments": list, "payer": str, "positioning": str,
     "competitive_alternatives": list, "pricing_hypothesis": dict,
+    "dynamic_market": dict,
     "cost_drivers": list, "success_metrics": list, "revenue_model": dict,
     "gate": dict, "resource_commitment": str, "revisit_trigger": str,
 }

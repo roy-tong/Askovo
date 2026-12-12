@@ -12,6 +12,7 @@ recursive-include .github *.yml *.md
 recursive-include skills/askovo *
 recursive-include examples/sample-study *
 recursive-include examples/sample-study-fullstack *
+recursive-include examples/dynamic-market-sample *
 recursive-include docs *
 recursive-include assets *
 recursive-include tests *

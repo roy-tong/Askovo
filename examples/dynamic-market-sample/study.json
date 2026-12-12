@@ -1,0 +1,40 @@
+{
+  "study_id": "dynamic-market-sample",
+  "title": "Synthetic AI agent market",
+  "product_domain": "software",
+  "decision": {
+    "question": "Is there a defensible position in the synthetic AI agent market?",
+    "owner": "Synthetic product team",
+    "deadline": "2026-12-31",
+    "options": ["Enter", "Do not enter", "Partner"],
+    "minimum_evidence": ["E4+ paid intent", "E5 retained use"]
+  },
+  "scope": {
+    "target_users": ["developers"],
+    "markets": ["CN"],
+    "languages": ["en"],
+    "source_time_window": {"start": "2024-01-01", "end": "2024-06-30"},
+    "unit_of_observation": "feedback_record",
+    "allowed_sources": ["interview"],
+    "prohibited_inferences": [
+      "Do not infer population prevalence from a convenience sample"
+    ]
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "Buyers consider Alpha and Beta substitutes for the same task",
+      "falsified_if": "Buyers do not consider both offers"
+    }
+  ],
+  "quality_gates": {
+    "min_evidence_records": 1,
+    "required_corpus_roles": ["direct_solution"],
+    "max_source_family_share": 1.0,
+    "max_normalized_duplicate_rate": 0.1,
+    "max_source_duplicate_rate": 0.1,
+    "require_counter_evidence_for_validated": false
+  },
+  "stopping_rules": ["Stop when the synthetic fixture is rendered"],
+  "restart_rules": ["Restart when a real market question replaces the fixture"]
+}
