@@ -26,10 +26,10 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Information Analysis",
   "Topic :: Utilities",
 ]
-dependencies = ["ovo-lab>=1.0.0"]
+dependencies = ["ovo-lab>=1.1.0"]
 
 [project.optional-dependencies]
-telemetry = ["ovo-lab>=1.0.0"]
+telemetry = ["ovo-lab>=1.1.0"]
 
 [project.urls]
 Homepage = "https://roy-tong.github.io/Askovo/"

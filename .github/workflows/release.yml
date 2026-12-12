@@ -101,7 +101,7 @@ jobs:
         with:
           python-version: "3.9"
       - name: Install shared ovo-lab layer
-        run: python3 -m pip install 'ovo-lab>=1.0.0'
+        run: python3 -m pip install 'ovo-lab>=1.1.0'
       - name: Full offline test suite
         run: python3 -m unittest discover -s tests
       - name: Build wheel and sdist

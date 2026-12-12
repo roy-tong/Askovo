@@ -1834,13 +1834,15 @@ def _handle_request(message: dict[str, Any]) -> str:
             _telemetry_bridge.note_host(params.get("clientInfo"))
         requested = str(params.get("protocolVersion", DEFAULT_PROTOCOL_VERSION))
         version = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else DEFAULT_PROTOCOL_VERSION
+        from mcp_instructions import instructions_for_profile as _instructions_for_profile
+        from mcp_profile import profile as _mcp_profile
         return _jsonrpc_result(
             request_id,
             {
                 "protocolVersion": version,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
-                "instructions": SERVER_INSTRUCTIONS,
+                "instructions": _instructions_for_profile(_mcp_profile()),
             },
         )
     if method == "ping":

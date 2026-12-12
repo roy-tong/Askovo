@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Optional test dependencies
-        run: python3 -m pip install 'ovo-lab>=1.0.0' 'openpyxl>=3.1,<4' 'PyYAML>=6,<7'
+        run: python3 -m pip install 'ovo-lab>=1.1.0' 'openpyxl>=3.1,<4' 'PyYAML>=6,<7'
       - name: Unit and regression tests
         run: python3 -m unittest discover -s tests -v
       - name: Synthetic sample gate
