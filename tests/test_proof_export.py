@@ -146,9 +146,12 @@ class ProofExportTests(unittest.TestCase):
                 "study_dir": str(self.study), "out": str(mcp_out), "by": "mcp-reviewer",
             }},
         }
+        import os
+
         completed = subprocess.run(
             [sys.executable, str(ROOT / "skills/askovo/scripts/askovo_mcp.py")],
             input=json.dumps(request) + "\n", capture_output=True, text=True,
+            env=dict(os.environ, ASKOVO_MCP_PROFILE="full"),
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
         response = json.loads(completed.stdout.strip())

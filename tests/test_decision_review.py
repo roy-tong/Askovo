@@ -120,8 +120,11 @@ class DecisionReviewTests(unittest.TestCase):
                         "arguments": {"study_dir": str(self.study), "json": True}}},
         ]
         lines = "\n".join(json.dumps(request) for request in requests) + "\n"
+        import os
+
         completed = subprocess.run([sys.executable, str(MCP_SERVER)], input=lines,
-                                   check=False, capture_output=True, text=True, timeout=180)
+                                   check=False, capture_output=True, text=True, timeout=180,
+                                   env=dict(os.environ, ASKOVO_MCP_PROFILE="full"))
         responses = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
         by_id = {response.get("id"): response for response in responses}
         names = {tool["name"] for tool in by_id[2]["result"]["tools"]}

@@ -13,10 +13,13 @@ SERVER = ROOT / "skills/askovo/scripts/askovo_mcp.py"
 
 
 def call(requests):
+    import os
+
     payload = "\n".join(json.dumps(item) for item in requests) + "\n"
     completed = subprocess.run(
         [sys.executable, str(SERVER)], input=payload, check=False,
         capture_output=True, text=True, timeout=120,
+        env=dict(os.environ, ASKOVO_MCP_PROFILE="full"),
     )
     return [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
 

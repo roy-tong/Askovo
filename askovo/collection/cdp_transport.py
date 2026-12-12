@@ -409,16 +409,23 @@ _SITE_LANES: Any = _RT_BROWSER.SiteLaneLock() if _RT_BROWSER is not None else No
 _AUDIT_LEDGER: Any = _RT_BROWSER.AuditLedger() if _RT_BROWSER is not None else None
 
 
-def open_cdp_session(client: Any, *, site: str, audit: Any = None, lane_lock: Any = None) -> Any:
-    """Wrap *client* in a shared read-only ``ovo_runtime.browser.BrowserSession``."""
+def open_cdp_session(client: Any, *, site: str, audit: Any = None, lane_lock: Any = None,
+                     read_scripts: Any = ()) -> Any:
+    """Wrap *client* in a shared read-only ``ovo_runtime.browser.BrowserSession``.
+
+    ``read_scripts`` pins the exact extraction scripts this capture may run.
+    Without it the session can read/navigate but cannot execute page scripts.
+    """
     if _RT_CDP is None or _RT_BROWSER is None:
         return None
+    catalog = _RT_BROWSER.ReadScriptCatalog(read_scripts) if read_scripts else None
     transport = _RT_CDP.CDPClientTransport(_CompatCDPClient(client))
     return _RT_BROWSER.BrowserSession(
         transport,
         product="askovo",
         scope=_RT_BROWSER.SCOPE_READ_ONLY,
         site=site,
+        read_script_catalog=catalog,
         audit=audit if audit is not None else _AUDIT_LEDGER,
         lane_lock=lane_lock if lane_lock is not None else _SITE_LANES,
     )

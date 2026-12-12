@@ -22,9 +22,12 @@ def run_cli(*args: str) -> subprocess.CompletedProcess:
 
 
 def run_mcp(*requests: dict) -> list[dict]:
+    import os
+
     lines = "\n".join(json.dumps(request) for request in requests) + "\n"
     completed = subprocess.run([sys.executable, str(MCP_SERVER)], input=lines,
-                               check=False, capture_output=True, text=True, timeout=180)
+                               check=False, capture_output=True, text=True, timeout=180,
+                               env=dict(os.environ, ASKOVO_MCP_PROFILE="full"))
     return [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
 
 
