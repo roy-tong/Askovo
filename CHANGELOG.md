@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.39.1 — 2026-12-13
+
+### Fixed
+
+- Declare `ovo-lab>=1.1.1`, the first shared release with `normalize_task_status_and_evidence` and `delegated_state_for_task_status`; CI and release workflows use the same floor.
+
+### Verification
+
+- 1298 tests pass (1 skipped).
+
 ## 2.39.0 — 2026-12-12
 
 ### Added
