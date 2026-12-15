@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.40.0 — 2026-12-15
+
+### Added
+
+- **ASK-01 Research Execution Metrics** (`askovo/analysis/execution_metrics.py`, `askovo execution-verify`): evaluates real study directories for novel insight rate, key hypothesis validation rate, counter-evidence discovery rate, decision contribution, and honest `uncollected` human effort timing.
+- **ASK-02 Continuous Product Intelligence** (`askovo/market/continuous_intel.py`, `askovo intel`): tracks competitor, pricing, and demand snapshots over time, detects counter-evidence that triggers `needs_re_review`, and integrates with host-managed schedules (`ovo_acceptance.managed_host`).
+- **OVO Family Bridge** (`askovo/delivery/family_bridge.py`, `askovo next`): fail-soft bridge for `ovo.task-interface/1`, `ovo.risk-policy/1`, `ovo.business-view/1`, and Verovo-compatible `ovo.execution-usage/1` while keeping default MCP tools at 10.
+
+### Verification
+
+- 1310 unit tests pass (1 skipped).
+
 ## 2.39.1 — 2026-12-13
 
 ### Fixed

@@ -167,9 +167,8 @@ def _build_check(arguments: dict[str, Any]) -> argparse.Namespace:
 
 def _build_audit(arguments: dict[str, Any]) -> argparse.Namespace:
     return _namespace(
-        study_dir=_string(arguments.get("study_dir"), "study_dir"),
-        claim=_optional_string(arguments, "claim"),
-        json=True,
+        study_dir=_string(arguments.get("study_dir"), "study_dir"), claim=_optional_string(arguments, "claim"),
+        execution_verify=_boolean(arguments, "execution_verify"), intel_status=_boolean(arguments, "intel_status"), json=True,
     )
 
 
@@ -940,16 +939,14 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "askovo_audit",
-        "description": (
-            "Audit a study end to end: run all gates, compute deterministic corpus signals, and "
-            "return per-claim verdicts (supported / exceeds_evidence / open). Use this first when "
-            "the user asks whether existing material can support a decision."
-        ),
+        "description": "Audit a study end to end: run gates, corpus signals, per-claim verdicts, and optional execution_verify/intel_status summaries.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "study_dir": {"type": "string"},
                 "claim": {"type": "string", "description": "optional filter: claim id, title, or status"},
+                "execution_verify": {"type": "boolean", "description": "attach ASK-01 execution verification"},
+                "intel_status": {"type": "boolean", "description": "attach ASK-02 continuous product-intel status"},
             },
             "required": ["study_dir"],
         },

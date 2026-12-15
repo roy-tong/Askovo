@@ -20,6 +20,11 @@ from askovo.commands.capture_cmds import (
     command_collect,
     command_queue_run,
 )
+from askovo.commands.intel_cmds import (
+    command_execution_verify,
+    command_intel,
+    command_next,
+)
 from askovo.commands.study_cmds import (
     command_brief,
     command_decide,
@@ -554,4 +559,45 @@ def register_research_parsers(subparsers: argparse._SubParsersAction) -> None:
     queue_retry = queue_sub.add_parser("retry", help="move failed jobs back to pending")
     queue_retry.add_argument("study_dir")
     queue_retry.set_defaults(func=sure_engine.cli_queue_retry)
+
+    intel_parser = subparsers.add_parser("intel", help="continuous product/market intelligence tracking (ASK-02)")
+    intel_sub = intel_parser.add_subparsers(dest="intel_action", required=True)
+    intel_init = intel_sub.add_parser("init", help="initialize continuous product-intel tracker and schedule")
+    intel_init.add_argument("study_dir")
+    intel_init.add_argument("--subject", required=True)
+    intel_init.add_argument("--competitor", action="append", default=[])
+    intel_init.add_argument("--pricing-signal", action="append", default=[])
+    intel_init.add_argument("--demand-signal", action="append", default=[])
+    intel_init.add_argument("--interval-seconds", type=int, default=86400)
+    intel_init.add_argument("--authorization-id", default="")
+    intel_init.add_argument("--authorization-expires-at", default="")
+    intel_init.add_argument("--now", default="", help=argparse.SUPPRESS)
+    intel_init.set_defaults(func=command_intel)
+    intel_ingest = intel_sub.add_parser("ingest", help="ingest timestamped intelligence observations and diff baseline")
+    intel_ingest.add_argument("study_dir")
+    intel_ingest.add_argument("--observations-file", default="")
+    intel_ingest.add_argument("--observations-json", default="")
+    intel_ingest.add_argument("--observed-at", default="")
+    intel_ingest.set_defaults(func=command_intel)
+    intel_status_p = intel_sub.add_parser("status", help="show business-first continuous intel status")
+    intel_status_p.add_argument("study_dir")
+    intel_status_p.add_argument("--format", choices=("json", "md"), default="json")
+    intel_status_p.add_argument("--now", default="", help=argparse.SUPPRESS)
+    intel_status_p.set_defaults(func=command_intel)
+    intel_due = intel_sub.add_parser("due", help="evaluate authorization and schedule due status (fail-closed)")
+    intel_due.add_argument("study_dir")
+    intel_due.add_argument("--authorization-revoked", action="store_true")
+    intel_due.add_argument("--format", choices=("json", "md"), default="json")
+    intel_due.add_argument("--now", default="", help=argparse.SUPPRESS)
+    intel_due.set_defaults(func=command_intel)
+
+    verify_p = subparsers.add_parser("execution-verify", help="verify research execution capability metrics (ASK-01)")
+    verify_p.add_argument("study_dir")
+    verify_p.add_argument("--format", choices=("json", "md"), default="json")
+    verify_p.set_defaults(func=command_execution_verify)
+
+    next_p = subparsers.add_parser("next", help="check the next recommended study or decision step")
+    next_p.add_argument("study_dir")
+    next_p.add_argument("--format", choices=("json", "md"), default="json")
+    next_p.set_defaults(func=command_next)
 

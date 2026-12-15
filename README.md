@@ -84,7 +84,7 @@ Run the offline sample first:
 
 <!--OVO:askovo-stable-->
 ```bash
-pipx install askovo==2.39.1
+pipx install askovo==2.40.0
 askovo demo
 ```
 <!--/OVO:askovo-stable-->

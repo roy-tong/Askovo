@@ -417,6 +417,12 @@ def command_audit(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
+    if getattr(args, "execution_verify", False):
+        from askovo.analysis.execution_metrics import evaluate_study_execution
+        payload["execution_verification"] = evaluate_study_execution(root)
+    if getattr(args, "intel_status", False):
+        from askovo.market.continuous_intel import intel_status
+        payload["product_intel"] = intel_status(root)
 
     summary = payload["summary"]
     paths = _study_paths(root)
