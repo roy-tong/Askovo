@@ -22,6 +22,7 @@ from askovo.commands.capture_cmds import (
 )
 from askovo.commands.intel_cmds import (
     command_execution_verify,
+    command_decide_why,
     command_intel,
     command_next,
 )
@@ -590,6 +591,11 @@ def register_research_parsers(subparsers: argparse._SubParsersAction) -> None:
     intel_due.add_argument("--format", choices=("json", "md"), default="json")
     intel_due.add_argument("--now", default="", help=argparse.SUPPRESS)
     intel_due.set_defaults(func=command_intel)
+
+    why_p = subparsers.add_parser("decide-why", help="explain why a recorded product decision was made and what changed since (ASK-171)")
+    why_p.add_argument("study_dir")
+    why_p.add_argument("--decision-id", default="", help="one decision id; omit to list every recorded decision")
+    why_p.set_defaults(func=command_decide_why)
 
     verify_p = subparsers.add_parser("execution-verify", help="verify research execution capability metrics (ASK-01)")
     verify_p.add_argument("study_dir")

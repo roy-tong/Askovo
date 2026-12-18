@@ -11,7 +11,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 from askovo.delivery.family_bridge import (
     aggregate_verdict,
@@ -25,6 +25,12 @@ COUNTER_ROLES = frozenset({"substitute_rejector", "control", "counter"})
 VALIDATED_STATES = frozenset({"validated", "decided", "confirmed", "supported"})
 FALSIFIED_STATES = frozenset({"falsified", "refuted", "invalidated", "rejected"})
 _TOKEN_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]+")
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]+")
+NOVELTY_METHOD = "literal_token_jaccard_v2_cjk_bigram"
+#: With CJK bigrams a paraphrase that only swaps the subject scores ~0.65 and
+#: a different claim about the same topic ~0.1-0.3; 0.6 separates them while a
+#: claim that merely embeds the assumption inside new content stays below it.
+RESTATED_JACCARD = 0.6
 
 
 def _now_iso() -> str:
@@ -38,29 +44,45 @@ def _read_json(path: Path) -> Any:
         return None
 
 
-def _read_jsonl(path: Path) -> List[Dict[str, Any]]:
+def _read_jsonl(path: Path, *, skipped: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Read a JSONL file; unparsable or non-object lines are reported, never dropped silently (ASK-174)."""
     if not path.is_file():
         return []
     rows: List[Dict[str, Any]] = []
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
+    except OSError as exc:
+        if skipped is not None:
+            skipped.append({"file": path.name, "line": None, "error": "unreadable: %s" % exc})
         return rows
-    for line in lines:
+    for number, line in enumerate(lines, start=1):
         text = line.strip()
         if not text:
             continue
         try:
             obj = json.loads(text)
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as exc:
+            if skipped is not None:
+                skipped.append({"file": path.name, "line": number, "error": "invalid json: %s" % exc.msg})
             continue
         if isinstance(obj, dict):
             rows.append(obj)
+        elif skipped is not None:
+            skipped.append({"file": path.name, "line": number, "error": "not an object"})
     return rows
 
 
 def _tokens(text: Any) -> Set[str]:
-    return {t for t in _TOKEN_RE.findall(str(text or "").lower()) if len(t) > 1 or "\u4e00" <= t <= "\u9fff"}
+    lowered = str(text or "").lower()
+    tokens = {t for t in _TOKEN_RE.findall(lowered) if len(t) > 1 or "\u4e00" <= t <= "\u9fff"}
+    # A whole Chinese run is one token to the regex above, so two paraphrases
+    # sharing no run would look unrelated. Character bigrams give restated
+    # Chinese statements a real overlap signal while staying literal.
+    for run in _CJK_RE.findall(lowered):
+        tokens.update(run[i:i + 2] for i in range(len(run) - 1))
+        if len(run) == 1:
+            tokens.add(run)
+    return tokens
 
 
 def _jaccard(a: str, b: str) -> float:
@@ -68,24 +90,34 @@ def _jaccard(a: str, b: str) -> float:
     return (len(ta & tb) / float(len(ta | tb))) if (ta and tb) else 0.0
 
 
-def _load_evidence(study_dir: Path) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
+def _load_evidence(study_dir: Path) -> Tuple[Dict[str, Dict[str, Any]], List[str], Dict[str, Any]]:
     sources: List[str] = []
     by_id: Dict[str, Dict[str, Any]] = {}
+    skipped: List[Dict[str, Any]] = []
     candidates = [study_dir / "02-data" / "evidence.jsonl", study_dir / "03-evidence" / "evidence.jsonl"]
     for sub in ("02-data/normalized", "03-evidence/normalized"):
         norm_dir = study_dir / sub
         if norm_dir.is_dir():
             candidates.extend(sorted(norm_dir.glob("*.jsonl")))
+    parsed = 0
     for path in candidates:
-        rows = _read_jsonl(path)
-        if not rows:
+        rows = _read_jsonl(path, skipped=skipped)
+        if not rows and not any(s["file"] == path.name for s in skipped):
             continue
-        sources.append(path.relative_to(study_dir).as_posix())
+        if rows:
+            sources.append(path.relative_to(study_dir).as_posix())
+        parsed += len(rows)
         for idx, row in enumerate(rows):
             rid = str(row.get("record_id") or row.get("id") or f"row-{idx}").strip()
             if rid and rid not in by_id:
                 by_id[rid] = row
-    return by_id, sources
+    coverage = {
+        "files": len(sources), "parsed_records": parsed, "skipped_records": len(skipped),
+        "skipped": skipped[:50],
+        "status": "complete" if not skipped else "partial",
+        "boundary": "skipped records are not part of any rate below; a partial corpus cannot be read as fully covered",
+    }
+    return by_id, sources, coverage
 
 
 def _load_dir_records(directory: Path) -> List[Dict[str, Any]]:
@@ -163,17 +195,29 @@ def _compute_novel_insight_rate(
                 claims.append((str(j.get("solution") or j.get("title") or j.get("task") or "").strip(), ev_ids))
 
     novel = backed = restated = 0
+    restated_statements: List[str] = []
     for statement, ev_ids in claims:
         has_primary = any(_is_primary_or_collected(evidence_by_id[eid]) for eid in ev_ids if eid in evidence_by_id)
-        is_restated = bool(statement) and any(_jaccard(statement, p) >= 0.85 for p in prompt_texts)
+        is_restated = bool(statement) and any(_jaccard(statement, p) >= RESTATED_JACCARD for p in prompt_texts)
         backed += int(has_primary)
         restated += int(is_restated)
         novel += int(has_primary and not is_restated)
+        if is_restated:
+            restated_statements.append(statement[:120])
     total = len(claims)
     return {
         "rate": round(novel / total, 4) if total else None, "novel_count": novel,
         "validated_claim_count": total, "evidence_backed_count": backed,
-        "restated_assumption_count": restated, "status": "measured" if total else "uncollected",
+        "restated_assumption_count": restated, "restated_statements": restated_statements,
+        "status": "measured" if total else "uncollected",
+        # ASK-173: this is literal restatement detection only. Semantic novelty
+        # (same meaning, different wording) and decision increment are not
+        # measured here and stay UNCHECKED rather than being implied.
+        "method": NOVELTY_METHOD,
+        "semantic_novelty": {"status": "UNCHECKED",
+                             "reason": "no semantic dedup engine; literal token/bigram restatement only"},
+        "decision_increment": {"status": "UNCHECKED",
+                               "reason": "whether a claim changed a product decision is tracked in decision_contribution"},
     }
 
 
@@ -229,14 +273,21 @@ def _compute_hypothesis_validation(
             validated += int(state == "validated")
             falsified += int(state == "falsified")
             unproven += int(state == "unproven")
-        items.append({"id": hid, "has_falsified_if": has_falsifier, "state": state})
+        lifecycle = state if state != "unproven" else "open"
+        if hid in {str(x).strip() for rec in deltas for x in (rec.get("invalidated_hypotheses") or [])}:
+            lifecycle = "needs_review"
+        items.append({"id": hid, "has_falsified_if": has_falsifier, "state": state, "lifecycle": lifecycle})
 
     resolved = validated + falsified
+    needs_review = [item["id"] for item in items if item["lifecycle"] == "needs_review"]
     return {
         "rate": round(resolved / with_falsifier, 4) if with_falsifier else None,
         "total_hypotheses": len(raw_hyps), "with_falsified_if": with_falsifier,
         "validated": validated, "falsified": falsified, "unproven": unproven,
         "resolved_count": resolved, "items": items, "status": "measured" if with_falsifier else "uncollected",
+        # ASK-172: hypotheses a later delta invalidated must be re-reviewed
+        # against the new evidence before they can count as resolved again.
+        "needs_review": needs_review,
     }
 
 
@@ -336,12 +387,23 @@ def _compute_decision_contribution(
         else:
             item["followup_status"] = {"choice_state": "unrecorded", "delivery_state": "unknown", "outcome_state": "unknown", "entries": 0}
 
+    change_tracking = {"conclusion_changed": 0, "hypothesis_invalidated": 0, "new_information": 0}
+    for delta in deltas:
+        if delta.get("decision_update"):
+            change_tracking["conclusion_changed"] += 1
+        elif delta.get("invalidated_hypotheses"):
+            change_tracking["hypothesis_invalidated"] += 1
+        else:
+            change_tracking["new_information"] += 1
     return {
         "has_actionable_decision": bool(decisions), "decision_count": len(decisions),
         "action_types": sorted({d["action_type"] for d in decisions}),
         "followup_count": len(followups), "adopted_count": adopted,
         "adoption_rate": round(adopted / len(decisions), 4) if decisions and followups else None,
         "delta_count": len(deltas), "decisions": decisions,
+        # ASK-175: finding new information and changing a conclusion are
+        # different events; neither implies the other.
+        "change_tracking": change_tracking,
     }
 
 
@@ -395,13 +457,21 @@ def evaluate_study_execution(study_dir: str | Path) -> Dict[str, Any]:
     decision_records = _load_dir_records(root / "04-findings" / "decision-records")
     deltas = _load_dir_records(root / "04-findings" / "deltas")
     followups = _read_jsonl(root / "04-findings" / "decision-followups.jsonl")
-    evidence_by_id, evidence_sources = _load_evidence(root)
+    evidence_by_id, evidence_sources, evidence_coverage = _load_evidence(root)
 
     novel = _compute_novel_insight_rate(study, reasoning_dict, judgments, evidence_by_id)
     hyp = _compute_hypothesis_validation(study, reasoning_dict, judgments, decision_records, deltas, evidence_by_id)
     counter = _compute_counter_evidence(reasoning_dict, judgments, decision_records, evidence_by_id)
     decisions = _compute_decision_contribution(reasoning_dict, decision_records, followups, deltas)
     effort = _compute_human_minutes_per_decision(root, followups, decisions["decision_count"])
+    route = _read_json(root / "route.json")
+    route_methods = [str(m.get("id") if isinstance(m, Mapping) else m) for m in ((route or {}).get("selected_methods") or [])] if isinstance(route, dict) else []
+    study_methods = [str(m) for m in (study.get("selected_methods") or []) if str(m).strip()]
+    method_selection = {
+        "selected": sorted(set(route_methods) or set(study_methods)),
+        "status": "selected" if (route_methods or study_methods) else "not_recorded",
+        "boundary": "the route records which methods were chosen for this question; it does not prove the choice was right",
+    }
     is_synthetic = "synthetic" in study_id.lower() or any(
         "synthetic" in str((c.get("human_review") or {}).get("status") or "").lower()
         for c in (reasoning_dict.get("chains") or []) if isinstance(c, Mapping)
@@ -415,6 +485,22 @@ def evaluate_study_execution(study_dir: str | Path) -> Dict[str, Any]:
         checks.append({"check_id": "evidence_corpus", "verdict": "UNCHECKED", "detail": note})
     else:
         checks.append({"check_id": "evidence_corpus", "verdict": "PASS", "detail": f"{len(evidence_by_id)} records loaded"})
+    if method_selection["status"] != "selected":
+        warnings += 1
+        checks.append({"check_id": "method_selection", "verdict": "PASS_WITH_GAP",
+                       "detail": "no route.json selected_methods recorded; cannot confirm methods were chosen for this question"})
+    else:
+        checks.append({"check_id": "method_selection", "verdict": "PASS",
+                       "detail": "%d method(s) selected for this question: %s" % (len(method_selection["selected"]), ", ".join(method_selection["selected"]))})
+    if evidence_by_id or evidence_coverage["skipped_records"]:
+        if evidence_coverage["status"] == "partial":
+            warnings += 1
+            checks.append({"check_id": "evidence_record_coverage", "verdict": "PASS_WITH_GAP",
+                           "detail": f"{evidence_coverage['skipped_records']} record(s) skipped as unreadable or invalid; "
+                                     "metrics exclude them"})
+        else:
+            checks.append({"check_id": "evidence_record_coverage", "verdict": "PASS",
+                           "detail": f"{evidence_coverage['parsed_records']} records parsed, none skipped"})
 
     if novel["status"] == "uncollected":
         unchecked += 1
@@ -479,6 +565,7 @@ def evaluate_study_execution(study_dir: str | Path) -> Dict[str, Any]:
     return {
         "schema": SCHEMA, "study_id": study_id, "evaluated_at": _now_iso(), "verdict": verdict,
         "is_synthetic_fixture": is_synthetic, "evidence_sources": evidence_sources,
+        "evidence_record_coverage": evidence_coverage, "method_selection": method_selection,
         "metrics": {
             "novel_insight_rate": novel, "key_hypothesis_validation_rate": hyp,
             "counter_evidence_discovery_rate": counter, "decision_contribution": decisions,
