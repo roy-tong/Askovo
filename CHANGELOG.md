@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.40.1 — 2026-12-18
+
+### Added
+
+- **Decision memory (ASK-171)**: `askovo decide-why <study> [--decision-id ID]` reconstructs why a recorded decision was made from the recorded rationale, evidence ids and hypotheses, lists follow-up state and later changes, and marks the decision `standing` or `superseded`; a missing rationale stays `not_recorded`.
+
+### Fixed
+
+- **Execution metrics are honest about what they measure (ASK-172..176)**: novelty is labelled literal restatement detection with CJK bigrams while `semantic_novelty` and `decision_increment` stay `UNCHECKED`; `evidence_record_coverage` lists skipped or unreadable evidence records and caps the verdict at `PASS_WITH_GAP`; hypotheses a delta invalidated appear in `needs_review`; `change_tracking` separates new information from changed conclusions; `method_selection` reads the methods chosen in `route.json`.
+
 ## 2.40.0 — 2026-12-15
 
 ### Added

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
+from askovo.analysis.decision_memory import decision_memory
 from askovo.analysis.execution_metrics import evaluate_study_execution
 from askovo.delivery.family_bridge import (
     classify_askovo_risk,
@@ -129,6 +130,12 @@ def command_intel(args: argparse.Namespace) -> int:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(json.dumps({"status": "error", "reason": str(exc)}, ensure_ascii=False, indent=2))
         return 2
+
+
+def command_decide_why(args: argparse.Namespace) -> int:
+    result = decision_memory(Path(args.study_dir).resolve(), str(getattr(args, "decision_id", "") or ""))
+    _emit(result, "json")
+    return 0 if result["status"] == "found" else 1
 
 
 def command_execution_verify(args: argparse.Namespace) -> int:

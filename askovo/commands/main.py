@@ -19,7 +19,7 @@ CLI_COMMANDS = {
     "observation", "semantic", "metric", "economics", "psm", "market", "portfolio", "decision", "followup", "decide",
     "issues", "proof", "brief", "delta", "page", "deliver", "boundary", "cost", "roles",
     "doctor", "audit", "review", "check", "connectors", "experiment",
-    "stage", "label", "build", "watch", "intel", "execution-verify", "next",
+    "stage", "label", "build", "watch", "intel", "execution-verify", "decide-why", "next",
 }
 
 FIRST_INTERACTION_BANNER = """Askovo 交付合同（首次交互摘要；机器可读全文见 docs/delivery-contract.json）
