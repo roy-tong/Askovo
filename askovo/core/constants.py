@@ -59,12 +59,12 @@ RESEARCH_MODE_LABELS = {
 RESEARCH_MODE_BY_STAGE = {
     "discovery": "discover",
     "concept": "discover",
+    "prototype": "validate",
     "validation": "validate",
     "pricing": "validate",
     "prelaunch": "validate",
     "postlaunch": "optimize",
     "audit": "optimize",
-    "operate": "optimize",
 }
 
 
@@ -144,23 +144,10 @@ RESEARCH_MODE_BOUNDARY = (
 )
 
 
-HIGH_RISK_FLAGS = {
-    "road_test",
-    "food_ingest",
-    "skin_contact",
-    "minors",
-    "sensitive_data",
-    "destructive_test",
-    "production_logs",
-    "home_recording",
-    "bystander_recording",
-    "electrical_thermal",
-}
-
-
 STAGE_HINTS = (
     ("audit", ("审计", "评估报告", "证据够不够", "能不能支持", "看看这份", "review")),
     ("pricing", ("定价", "价格", "付费", "收费", "多少钱", "willingness to pay", "price")),
+    ("prelaunch", ("上线前", "发布前", "预发布", "上市前", "开售前", "公测前", "prelaunch", "pre-launch", "go-live")),
     ("postlaunch", ("上市后", "复购", "留存", "流失", "退货", "售后", "维修", "rma", "churn")),
     ("discovery", ("值不值得", "要不要做", "是否值得", "该不该做", "需求是什么", "机会在哪")),
     ("validation", ("验证", "测试", "试验", "beta", "试点", "发布门槛", "soak", "pilot")),
@@ -186,7 +173,13 @@ RISK_RULES = (
     ("home_recording", ("入户录像", "家庭录像", "家中拍摄", "home recording", "in-home video", "household recording")),
     ("bystander_recording", ("路人拍摄", "旁观者录像", "公共场所录像", "bystander recording", "public recording")),
     ("electrical_thermal", ("电池测试", "高温测试", "充电异常", "市电测试", "热失控", "battery test", "thermal runaway", "mains voltage", "high temperature test")),
+    ("moving_parts", ("机械臂", "运动部件", "夹伤", "旋转叶片", "高扭矩", "moving parts", "pinch point", "rotating blade")),
+    ("simulator_sickness", ("晕动症", "模拟器眩晕", "vr眩晕", "驾驶模拟器", "simulator sickness", "motion sickness", "cybersickness")),
+    ("public_material_licensing", ("公开素材授权", "版权许可", "商用授权", "public material licensing", "copyright clearance", "third-party license")),
 )
+
+# Single source of truth derived from RISK_RULES (never drifts).
+HIGH_RISK_FLAGS = frozenset(flag for flag, _ in RISK_RULES)
 
 
 PUBLIC_COMMUNITY_BOUNDARY = (

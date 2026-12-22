@@ -115,6 +115,7 @@ def detect_intent(text: str, explicit: str | None = None) -> dict[str, Any]:
         ("audit", ("审计", "评估", "能不能支持", "证据够不够", "复核", "review")),
         ("deliver", ("memo", "报告", "prd", "交付物", "决策纪要", "写一份", "业务方案")),
         ("instruments", ("提纲", "问卷", "协议", "招募", "脚本", "consent")),
+        ("import", ("导入", "外部数据", "已有数据", "现有访谈", "历史数据", "import", "ingest")),
         ("sources", ("哪些平台", "在哪里找", "哪里有数据", "数据源", "平台有数据", "在哪找数据")),
         ("collect", ("爬取", "抓取", "采集", "批量获取", "大量数据", "collect", "scrape")),
         ("analyze", ("分析", "归纳", "聚类", "主题", "洞察", "整合", "analyze")),
