@@ -8,15 +8,15 @@ from askovo.core.paths import _write_if_missing, load_json
 
 
 INSTRUMENT_RULES = {
-    "interview-guide.md": ("discovery-interview", "contextual-inquiry", "diary-study", "survey-ua"),
+    "interview-guide.md": ("discovery-interview", "contextual-inquiry", "diary-study", "survey-ua", "panel-repeat"),
     "observation-sheet.csv": ("contextual-inquiry", "prototype-usability", "clinic-static", "clinic-dynamic", "naturalistic-driving"),
     "task-script.md": ("prototype-usability", "task-analysis", "accessibility-eval"),
-    "concept-test.md": ("concept-test", "packaging-test", "clinic-static"),
+    "concept-test.md": ("concept-test", "packaging-test", "clinic-static", "kano"),
     "sensory-protocol.md": ("clt", "hut"),
     "pricing-questionnaire.md": ("pricing-vw", "pricing-gg", "conjoint", "maxdiff"),
-    "beta-protocol.md": ("beta-soak", "telemetry-monitoring", "ab-test"),
+    "beta-protocol.md": ("beta-soak", "telemetry-monitoring", "ab-test", "analytics-cohort"),
     "field-protocol.md": ("driving-simulator", "closed-course", "on-road", "naturalistic-driving"),
-    "test-matrix.csv": ("lab-bench",),
+    "test-matrix.csv": ("lab-bench", "desk-secondary-research"),
     "rma-review.csv": ("rma-review",),
     "shelf-test.md": ("shelf-test", "price-promo-test"),
     "accessibility-checklist.md": ("accessibility-eval",),

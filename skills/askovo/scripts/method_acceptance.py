@@ -81,7 +81,7 @@ CLEARANCE_BY_RISK_FLAG: Dict[str, str] = {
     "road_test": "road_test_permit",
     "simulator_sickness": "simulator_sickness_protocol",
     "destructive_test": "destructive_test_authorization",
-    "public_material_licensing": "public_material_licence_review",
+    "public_material_licensing": "public_material_licence_review", "minors": "minors_guardian_consent_review",
 }
 
 
