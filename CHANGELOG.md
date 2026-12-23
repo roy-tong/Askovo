@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.40.2 — 2026-12-23
+
+### Fixed
+
+- Decision deltas now supersede only their exact `decision_id` or `chain_id`; changing chain A no longer supersedes unrelated chain B.
+- Empty statements and metadata-only evidence without traceable content or a source reference cannot inflate the novel-insight rate.
+- Explicit research objects such as interview guides and imported reports take precedence over generic writing verbs during intent routing.
+
+### Verification
+
+- 1324 clean-release tests pass (1 conditional skip), including 18 focused decision-memory, execution-metrics and routing regressions.
+
 ## 2.40.1 — 2026-12-18
 
 ### Added

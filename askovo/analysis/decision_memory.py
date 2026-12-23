@@ -165,7 +165,7 @@ def decision_memory(study_dir: str | Path, decision_id: str = "") -> Dict[str, A
         changes: List[Dict[str, Any]] = []
         for delta in deltas:
             targets = {str(delta.get("decision_id") or ""), str(delta.get("chain_id") or "")} - {""}
-            if not (targets & keys) and did.startswith("chain:") is False:
+            if not (targets & keys):
                 continue
             if delta.get("decision_update"):
                 changes.append({"delta_id": delta.get("delta_id") or delta.get("_file"), "kind": "conclusion_changed",

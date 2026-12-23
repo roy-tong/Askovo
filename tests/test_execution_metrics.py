@@ -162,7 +162,7 @@ class ExecutionMetricsTests(unittest.TestCase):
             {"decision": {"question": "智能体会先重试外部工具再报告失败"}},
             {"chains": [{"nodes": {"pain": {"status": "validated", "statement": "AI 代理会先重试外部工具再报告失败",
                                             "evidence_ids": ["E1"]}}}]},
-            [], {"E1": {"evidence_level": "E2", "source_family": "interview"}},
+            [], {"E1": {"evidence_level": "E2", "source_family": "interview", "source_ref": "interview-01"}},
         )
         self.assertEqual(1, novel["restated_assumption_count"])
         self.assertEqual(0, novel["novel_count"])
@@ -173,10 +173,27 @@ class ExecutionMetricsTests(unittest.TestCase):
             {"decision": {"question": "智能体会先重试外部工具再报告失败"}},
             {"chains": [{"nodes": {"pain": {"status": "validated", "statement": "工具超时后放弃执行与重试次数正相关",
                                             "evidence_ids": ["E1"]}}}]},
-            [], {"E1": {"evidence_level": "E2", "source_family": "interview"}},
+            [], {"E1": {"evidence_level": "E2", "source_family": "interview", "source_ref": "interview-01"}},
         )
         self.assertEqual(0, distinct["restated_assumption_count"])
         self.assertEqual(1, distinct["novel_count"])
+
+    def test_empty_claim_and_metadata_only_evidence_do_not_count_as_novelty(self) -> None:
+        empty = em._compute_novel_insight_rate(
+            {}, {"chains": [{"nodes": {"pain": {
+                "statement": "", "status": "validated", "evidence_ids": ["E1"],
+            }}}]}, [], {"E1": {"source_type": "secondary"}},
+        )
+        self.assertIsNone(empty["rate"])
+        self.assertEqual(0, empty["validated_claim_count"])
+
+        unsupported = em._compute_novel_insight_rate(
+            {}, {"chains": [{"nodes": {"pain": {
+                "statement": "A substantive but unsupported statement", "status": "validated", "evidence_ids": ["E1"],
+            }}}]}, [], {"E1": {"source_type": "secondary"}},
+        )
+        self.assertEqual(0.0, unsupported["rate"])
+        self.assertEqual(0, unsupported["evidence_backed_count"])
 
     def test_skipped_records_are_reported_and_lower_coverage(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
