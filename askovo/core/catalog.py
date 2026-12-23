@@ -111,6 +111,10 @@ def detect_intent(text: str, explicit: str | None = None) -> dict[str, Any]:
             raise ValueError(f"unknown intent {explicit!r}; choose from: {', '.join(INTENTS)}")
         return {"intent": explicit, "source": "explicit"}
     low = text.casefold()
+    if any(keyword in low for keyword in ("导入", "已有数据", "现有访谈", "历史数据", "import", "ingest")):
+        return {"intent": "import", "source": "keywords"}
+    if any(keyword in low for keyword in ("提纲", "问卷", "协议", "招募", "脚本", "consent")):
+        return {"intent": "instruments", "source": "keywords"}
     rules = (
         ("audit", ("审计", "评估", "能不能支持", "证据够不够", "复核", "review")),
         ("deliver", ("memo", "报告", "prd", "交付物", "决策纪要", "写一份", "业务方案")),

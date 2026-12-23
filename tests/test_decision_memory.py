@@ -68,6 +68,18 @@ class DecisionMemoryTest(unittest.TestCase):
         self.assertEqual("superseded", item["status"])
         self.assertEqual(["conclusion_changed"], [c["kind"] for c in item["later_changes"]])
 
+    def test_chain_delta_supersedes_only_its_named_chain(self):
+        (self.root / "04-findings" / "product-reasoning.json").write_text(json.dumps({
+            "chains": [{"id": chain, "title": chain, "status": "decided"} for chain in ("A", "B")],
+        }), encoding="utf-8")
+        (self.root / "04-findings" / "deltas" / "chain-a.json").write_text(json.dumps({
+            "chain_id": "A", "decision_update": "Change only A",
+        }), encoding="utf-8")
+        got = decision_memory(self.root)
+        statuses = {row["decision_id"]: row["status"] for row in got["decisions"]}
+        self.assertEqual("superseded", statuses["chain:A"])
+        self.assertEqual("standing", statuses["chain:B"])
+
     def test_unknown_id_and_cli(self):
         self.assertEqual("not_found", decision_memory(self.root, "NOPE")["status"])
         import contextlib

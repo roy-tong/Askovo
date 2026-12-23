@@ -141,12 +141,18 @@ def _is_primary_or_collected(record: Mapping[str, Any]) -> bool:
         return False
     if str(record.get("origin") or "").strip().lower() in ("prompt_assumption", "unverified_assumption"):
         return False
-    return bool(
+    has_qualification = bool(
         str(record.get("evidence_level") or "").strip()
         or str(record.get("source_family") or record.get("source_type") or "").strip()
-        or str(record.get("source_ref") or record.get("url") or "").strip()
-        or record.get("normalized_text_hash")
     )
+    has_traceable_content = bool(
+        str(record.get("source_ref") or record.get("url") or "").strip()
+        or record.get("normalized_text_hash")
+        or any(str(record.get(key) or "").strip() for key in (
+            "statement", "summary", "quote", "title", "content", "text", "scene_trigger",
+        ))
+    )
+    return has_qualification and has_traceable_content
 
 
 def _classify_action_type(text: str, explicit: str = "") -> str:
@@ -186,13 +192,17 @@ def _compute_novel_insight_rate(
         for node in (chain.get("nodes") or {}).values():
             if isinstance(node, Mapping) and str(node.get("status") or "").strip().lower() in VALIDATED_STATES:
                 ev_ids = [str(x).strip() for x in (node.get("evidence_ids") or []) if str(x).strip()]
-                claims.append((str(node.get("statement") or "").strip(), ev_ids))
+                statement = str(node.get("statement") or "").strip()
+                if statement:
+                    claims.append((statement, ev_ids))
     if not claims:
         for j in judgments:
             if str(j.get("status") or "").strip().lower() in VALIDATED_STATES:
                 ev_ids = [str(x).strip() for k in ("problem_evidence_ids", "solution_evidence_ids", "commercial_evidence_ids", "evidence_ids")
                           for x in (j.get(k) or []) if str(x).strip()]
-                claims.append((str(j.get("solution") or j.get("title") or j.get("task") or "").strip(), ev_ids))
+                statement = str(j.get("solution") or j.get("title") or j.get("task") or "").strip()
+                if statement:
+                    claims.append((statement, ev_ids))
 
     novel = backed = restated = 0
     restated_statements: List[str] = []

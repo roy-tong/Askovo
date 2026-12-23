@@ -61,6 +61,13 @@ class AskovoArchitectureInvariantsTest(unittest.TestCase):
             with self.subTest(intent=intent):
                 self.assertEqual(intent, catalog.detect_intent(text)["intent"])
 
+    def test_explicit_research_object_overrides_generic_writing_verbs(self):
+        for text in ("帮我写一份访谈提纲", "帮我做一份访谈提纲", "请生成问卷脚本"):
+            with self.subTest(text=text):
+                self.assertEqual("instruments", catalog.detect_intent(text)["intent"])
+        self.assertEqual("import", catalog.detect_intent("导入这份访谈报告")["intent"])
+        self.assertEqual("deliver", catalog.detect_intent("写一份访谈分析报告")["intent"])
+
     def test_risk_flags_single_source_parity_across_catalog_rules_and_acceptance(self):
         mc = json.loads((REPO_ROOT / "skills" / "askovo" / "assets" / "method-catalog.json").read_text(encoding="utf-8"))
         catalog_flags = set()
