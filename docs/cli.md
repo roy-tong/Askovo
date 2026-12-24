@@ -772,7 +772,7 @@ askovo capture plan export-experiment \
 ```bash
 askovo case list
 askovo case show A-HMC-RESEARCH-01
-askovo case incidents --out ../01-族级文档/ovo-真实任务资产库/INCIDENTS.md
+askovo case incidents --out ../01-AI资料/族级文档/ovo-真实任务资产库/INCIDENTS.md
 askovo case validate
 askovo case replay A-GOLF-DISCOVERY-01 --run-root /tmp/ovo-case-runs
 askovo case verify --run-root /tmp/ovo-case-verification

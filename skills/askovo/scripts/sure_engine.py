@@ -55,6 +55,7 @@ from askovo.market import dynamic_market_render as _market_dynamic_market_render
 from askovo.portfolio import product_portfolio as _portfolio_product_portfolio  # noqa: E402
 from askovo.portfolio import product_portfolio_render as _portfolio_product_portfolio_render  # noqa: E402
 from askovo.chain import schema as _chain_schema  # noqa: E402
+from askovo.collection import browser_bridge as _collection_browser_bridge  # noqa: E402
 from askovo.collection import cdp_capture as _collection_cdp_capture  # noqa: E402
 from askovo.collection import cdp_extractors as _collection_cdp_extractors  # noqa: E402
 from askovo.collection import cdp_transport as _collection_cdp_transport  # noqa: E402
@@ -62,6 +63,7 @@ from askovo.collection import collectors as _collection_collectors  # noqa: E402
 from askovo.collection import field_notes as _collection_field_notes  # noqa: E402
 from askovo.collection import platform_fit as _collection_platform_fit  # noqa: E402
 from askovo.collection import policies as _collection_policies  # noqa: E402
+from askovo.collection import public_collectors as _collection_public_collectors  # noqa: E402
 from askovo.collection import queue as _collection_queue  # noqa: E402
 from askovo.collection import queue_store as _collection_queue_store  # noqa: E402
 from askovo.collection import storage as _collection_storage  # noqa: E402
@@ -122,7 +124,9 @@ _ENGINE_MODULES = (
     _collection_queue_store,
     _collection_cdp_transport,
     _collection_cdp_extractors,
+    _collection_browser_bridge,
     _collection_cdp_capture,
+    _collection_public_collectors,
     _collection_collectors,
     _collection_queue,
     _analysis_corpus,

@@ -1,0 +1,6 @@
+route_id,corpus_role,topic_or_video,approved_visible_url,content_types,target_records,cap_share,connector_id,access_basis,decision_use,known_bias
+bili-direct-01,direct_solution,AUTHORIZED_VIDEO_OR_SEARCH,APPROVED_VISIBLE_URL,video|comment,20,0.20,cdp-authorized-visible-page,cdp_authorized_visible_page,Observe direct creator and viewer feedback,Creator and active-commenter skew
+bili-scene-01,open_scene,AUTHORIZED_VIDEO_OR_SEARCH,APPROVED_VISIBLE_URL,video|comment,20,0.20,cdp-authorized-visible-page,cdp_authorized_visible_page,Recover workflow friction and substitutes,Algorithmic ranking bias
+bili-reject-01,substitute_rejector,AUTHORIZED_VIDEO_OR_SEARCH,APPROVED_VISIBLE_URL,video|comment,20,0.20,cdp-authorized-visible-page,cdp_authorized_visible_page,Find rejection and adequate substitutes,Hot-comment ranking skew
+bili-support-01,post_purchase_support,AUTHORIZED_VIDEO_OR_SEARCH,APPROVED_VISIBLE_URL,video|comment,20,0.20,cdp-authorized-visible-page,cdp_authorized_visible_page,Observe real usage friction and cost complaints,Failure comments overrepresented
+bili-control-01,control,AUTHORIZED_VIDEO_OR_SEARCH,APPROVED_VISIBLE_URL,video|comment,20,0.20,cdp-authorized-visible-page,cdp_authorized_visible_page,Find satisfied baseline workflows,Lower direct relevance

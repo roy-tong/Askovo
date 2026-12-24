@@ -10,6 +10,21 @@ from askovo.core.catalog import platform_index
 from askovo.core.paths import _cdp_strategy
 
 
+CONSUMER_MAIN_PLATFORMS = frozenset({
+    "x", "bluesky", "youtube", "instagram", "tiktok", "reddit", "bilibili",
+    "weibo", "discord", "v2ex", "public_web", "stackexchange",
+})
+FIRST_PARTY_SOURCES = frozenset({
+    "interviews", "surveys", "support_tickets", "telemetry", "lab_reports",
+})
+CONSUMER_HINTS = (
+    "toc", "c端", "消费者", "大众", "普通用户", "创作者", "视频", "短剧", "社媒",
+    "社交", "博主", "电商", "独立站", "种草", "内容", "consumer", "creator",
+    "social", "video", "mainstream", "b2c",
+)
+TECH_ONLY_PLATFORMS = frozenset({"github", "hackernews", "stackoverflow"})
+
+
 CLAIM_HINTS = {
     "need": ("需求", "痛点", "问题", "场景", "替代", "workaround", "为什么"),
     "acceptance": ("接受", "喜欢", "偏好", "概念", "方案", "包装", "外观"),
@@ -64,6 +79,17 @@ def platform_fit(
         if (len(platform_id) >= 3 and platform_id in low) or (len(platform_name) >= 3 and platform_name in low):
             score += 5
             why.append("需求直接点名")
+        if any(hint in low for hint in CONSUMER_HINTS):
+            if platform_id in CONSUMER_MAIN_PLATFORMS:
+                score += 2.5
+                why.append("适配大众/ToC用户讨论")
+            elif platform_id in TECH_ONLY_PLATFORMS:
+                score -= 1.0
+                why.append("偏技术开发者样本（仅作补充）")
+        if platform_id in FIRST_PARTY_SOURCES and not any(
+            word in low for word in ("访谈", "问卷", "工单", "客服", "日志", "埋点", "遥测", "实验")
+        ):
+            score -= 1.5
         data_types = {str(item) for item in platform.get("data_types", [])}
         if any(word in low for word in ("评论", "抱怨", "吐槽", "评价")) and data_types.intersection(
             {"posts", "comments", "reviews", "answers", "notes", "stories", "tickets"}
@@ -150,17 +176,17 @@ def platform_fit(
         "domain": domain,
         "claim_types": claims,
         "require_bulk": require_bulk,
-        "recommended": ranked[:8],
+        "recommended": ranked[:12],
         "blocked": blocked,
-        "strategies": strategies_for([item["id"] for item in ranked[:8]]),
+        "strategies": strategies_for([item["id"] for item in ranked[:12]]),
         "runtime_policies": {
             item["id"]: item["runtime_policy"]
-            for item in ranked[:8]
+            for item in ranked[:12]
             if item.get("runtime_policy")
         },
         "collection_policies": {
             item["id"]: item["collection_policy"]
-            for item in ranked[:8]
+            for item in ranked[:12]
             if item.get("collection_policy")
         },
         "access_steps": [

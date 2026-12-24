@@ -1,0 +1,6 @@
+route_id,corpus_role,query_family,query,target_records,cap_share,connector_id,access_basis,decision_use,known_bias
+bsky-direct-01,direct_solution,solution_response,"(product OR category) review OR tried",20,0.20,bluesky-public-api,official_api,Observe direct response to the studied product or category,Global creator and early-adopter skew
+bsky-scene-01,open_scene,problem_and_workaround,"(task phrase) struggle OR workaround OR annoying",20,0.20,bluesky-public-api,official_api,Recover scenes tasks substitutes and consequences,Short posts can omit full context
+bsky-reject-01,substitute_rejector,rejection_and_alternative,"switched from OR gave up on OR cancelled OR alternative",20,0.20,bluesky-public-api,official_api,Find rejection non-adoption and adequate substitutes,Complaint posts overrepresented
+bsky-support-01,post_purchase_support,deployment_and_retention,"setup OR workflow OR daily use OR broken",20,0.20,bluesky-public-api,official_api,Observe ongoing friction and retained use,Public issues overrepresent failures
+bsky-control-01,control,absence_and_satisfaction,"works fine OR good enough OR no need",20,0.20,bluesky-public-api,official_api,Find satisfied substitutes and absent-problem scenes,Lower direct relevance

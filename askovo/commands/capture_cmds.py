@@ -22,6 +22,7 @@ import write_integrity  # noqa: E402
 
 from askovo.audit.models import ASKOVO_VERSION
 from askovo.audit.study_audit import _design_gate_failure, audit_study
+from askovo.collection import browser_bridge
 
 
 def command_decision(args: argparse.Namespace) -> int:
@@ -424,3 +425,46 @@ def command_queue_run(args: argparse.Namespace) -> int:
         print(json.dumps(failure, ensure_ascii=False, indent=2))
         return 1
     return sure_engine.cli_queue_run(args)
+
+
+def command_browser(args: argparse.Namespace) -> int:
+    """Manage the local isolated CDP browser and probe WebBridge readiness."""
+    action = str(getattr(args, "browser_action", "") or "status")
+    port = int(getattr(args, "port", browser_bridge.DEFAULT_CDP_PORT) or browser_bridge.DEFAULT_CDP_PORT)
+    cdp_base = str(getattr(args, "cdp_url", "") or f"http://127.0.0.1:{port}")
+    try:
+        if action == "status":
+            result = browser_bridge.browser_status(
+                cdp_base=cdp_base,
+                daemon_url=getattr(args, "daemon_url", None) or None,
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if action == "launch":
+            platforms = _split_choices(getattr(args, "open_platforms", ""))
+            urls = list(getattr(args, "url", []) or [])
+            profile = Path(args.profile) if getattr(args, "profile", "") else None
+            result = browser_bridge.launch_browser(
+                port=port,
+                profile_dir=profile,
+                urls=urls,
+                platforms=platforms,
+                binary=getattr(args, "binary", None) or None,
+                wait_seconds=float(getattr(args, "wait", 12.0)),
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0 if result.get("status") in {"launched", "already_running"} else 1
+        if action == "stop":
+            result = browser_bridge.stop_browser(port=port)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0 if result.get("status") in {"stopped", "not_managed"} else 1
+        if action == "tabs":
+            result = browser_bridge.list_browser_tabs(cdp_base=cdp_base)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0 if result.get("status") == "ok" else 1
+        print(json.dumps({"status": "error", "reason": f"unknown browser action: {action}"},
+                         ensure_ascii=False, indent=2))
+        return 2
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(json.dumps({"status": "error", "reason": str(exc)}, ensure_ascii=False, indent=2))
+        return 2

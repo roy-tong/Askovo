@@ -1,6 +1,8 @@
 # 外部研究桥安全边界（External Bridge）
 
 > 运行宿主提供的适配器是 Askovo 权限最高的一步。A-06 把它收成一条**可审计的子进程边界**：白名单环境、签名命令、有界输出流、独立运行 ID、输出路径不可逃逸、URL 只是候选。
+>
+> **注意区分**：本文档的 `external-bridge`（`askovo external-research`）是**离线本地子进程桥**，不联网、也不是浏览器网页采集通道。如果需要连接本地浏览器抓取 X / Reddit / YouTube / Instagram / Discord / Bilibili / 微博 / TikTok 等可见页面，请使用 `askovo browser status` / `askovo browser launch` + `askovo collect --cdp-url` 或 `askovo capture page`（见 [capture.md](capture.md)）；在无浏览器或无 API Key 环境下，请直接使用免凭证开放平台（`bluesky` / `stackexchange` / `v2ex` / `hackernews` / `github` / `youtube` / `public_web`）或 `askovo collect ... --fallback-public`。
 
 `askovo external-research` 不导入外部框架、不联网。它执行一个经过人工 `--authorize` 的本地命令，把命令输出的 JSON 存成**候选来源**。边界实现在 `skills/askovo/scripts/external_bridge.py`，`sure_engine.cli_external_research` 只是 CLI 薄壳。
 

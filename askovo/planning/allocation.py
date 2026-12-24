@@ -22,6 +22,7 @@ PLAN_TYPE_WEIGHTS = {
     "video": 0.20,
     "ecommerce": 0.30,
     "crowdfunding": 0.10,
+    "open_web": 0.25,
 }
 
 
@@ -75,8 +76,12 @@ PLAN_PLATFORM_BIAS = {
     "kickstarter": "Authorized visible pages only; creator/backer self-selection",
     "zhihu": "No reviewed connector; route unavailable",
     "weibo": "Authorized visible pages only; moderation and account self-selection bias",
-    "bilibili": "No reviewed connector; route unavailable",
+    "bilibili": "Authorized visible pages only; creator and viewer self-selection bias",
     "modian": "No reviewed connector; route unavailable",
+    "bluesky": "Global creator and early-adopter skew; reposts are distribution, not demand",
+    "stackexchange": "Active help-seeker self-selection; site-specific audience skew",
+    "v2ex": "Chinese urban digital-consumer and creator skew",
+    "public_web": "Search-engine ranking, SEO, and snippet truncation bias; discovery-grade unless primary text reviewed",
 }
 
 

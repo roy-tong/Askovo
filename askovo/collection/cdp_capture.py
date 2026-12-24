@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from askovo.collection.browser_bridge import browser_not_running_payload
 from askovo.collection.cdp_extractors import (
     CDP_EXTRACTOR,
     CDP_EXTRACTORS,
@@ -332,6 +333,8 @@ def capture_page(
                 "platform": platform, "source_url": final_url,
                 "review_status": payload["review_status"],
                 "evidence_status": "candidate", "text_length": len(text)}
+    except (urllib.error.URLError, ConnectionRefusedError) as exc:
+        return browser_not_running_payload(platform, cdp_base, exc)
     except (TimeoutError, socket.timeout) as exc:
         # A timeout tears the CDP stream and, on a session platform, is the
         # anti-automation signature itself: stop instead of retrying.
@@ -519,6 +522,8 @@ def collect_cdp(
                 else:
                     client.evaluate(scroll_expr)
             time.sleep(max(0.4, wait_seconds / 2))
+    except (urllib.error.URLError, ConnectionRefusedError) as exc:
+        return browser_not_running_payload(platform, cdp_base, exc)
     except (TimeoutError, socket.timeout, strategy.SessionExpired, strategy.CircuitOpen) as exc:
         decision = guard.record_failure(exc, str(exc))
         status = "cdp_timeout" if isinstance(exc, (TimeoutError, socket.timeout)) else (

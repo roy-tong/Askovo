@@ -1,0 +1,6 @@
+route_id,corpus_role,site_filter,query_family,query,target_records,cap_share,connector_id,access_basis,decision_use,known_bias
+web-direct-01,direct_solution,"site:x.com OR site:reddit.com",solution_response,"product OR category review",20,0.20,public-web-search,public_web_search_index,Discover publicly indexed user feedback across mainstream sites,Search ranking and snippet truncation bias; discovery-grade
+web-scene-01,open_scene,"site:xiaohongshu.com OR site:zhihu.com",problem_and_workaround,"痛点 吐槽 替代",20,0.20,public-web-search,public_web_search_index,Discover Chinese consumer discussions via public search index,SEO and snippet truncation bias; discovery-grade
+web-reject-01,substitute_rejector,"",rejection_and_alternative,"退订 OR 放弃 OR cancelled OR not worth it",20,0.20,public-web-search,public_web_search_index,Discover rejection and price resistance signals,Complaint and media articles overrepresented
+web-support-01,post_purchase_support,"site:bilibili.com OR site:youtube.com",deployment_and_retention,"实测 翻车 对比 成本",20,0.20,public-web-search,public_web_search_index,Discover real-use review and comparison summaries,Creator selection bias; discovery-grade
+web-control-01,control,"",absence_and_satisfaction,"够用 OR 没必要 OR good enough",20,0.20,public-web-search,public_web_search_index,Discover satisfied substitutes and low-demand signals,Lower direct relevance

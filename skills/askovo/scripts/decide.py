@@ -1066,7 +1066,7 @@ def _artifact_refs(workspace: Path, task: Dict[str, Any]) -> List[str]:
 
 
 #: C-01-Lite 状态词表：内部状态 → 六个对外词（冻结，见
-#: 01-族级文档/研发交付/ovo-C01-Lite-最小委托契约-v1-20261115.md）。
+#: 01-AI资料/族级文档/研发交付/ovo-C01-Lite-最小委托契约-v1-20261115.md）。
 _DELEGATION_STATE = {
     "created": "NEEDS_INPUT",
     "scoped": "READY",

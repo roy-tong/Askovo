@@ -113,16 +113,20 @@ def _fetch_hn_page(query: str, *, hits_per_page: int, page: int, after_utc: Any,
 
 
 def collect(cfg: Dict[str, Any], max_records: int, hits_per_page: int, sleep_s: float, timeout: int,
-            run_id: str | None = None) -> List[Dict[str, Any]]:
+            run_id: str | None = None, per_query: int | None = None) -> List[Dict[str, Any]]:
     cfg = cfg.get("hacker_news", cfg)
     queries = cfg["queries"]
     after_utc = cfg.get("after_utc")
+    effective_per_query = per_query
+    if effective_per_query is None and len(queries) > 1:
+        effective_per_query = max(1, (max_records + len(queries) - 1) // len(queries))
     rows: List[Dict[str, Any]] = []
     seen = set()
 
     for query in queries:
         page = 0
-        while len(rows) < max_records:
+        query_count = 0
+        while len(rows) < max_records and (effective_per_query is None or query_count < effective_per_query):
             try:
                 hits, nb_pages = _fetch_hn_page(
                     query, hits_per_page=hits_per_page, page=page, after_utc=after_utc, timeout=timeout,
@@ -137,7 +141,8 @@ def collect(cfg: Dict[str, Any], max_records: int, hits_per_page: int, sleep_s: 
                     continue
                 seen.add(row["record_id"])
                 rows.append(row)
-                if len(rows) >= max_records:
+                query_count += 1
+                if len(rows) >= max_records or (effective_per_query is not None and query_count >= effective_per_query):
                     break
             page += 1
             if len(rows) and len(rows) % 1000 == 0:
@@ -152,6 +157,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Collect Hacker News comments through the Algolia public API.")
     parser.add_argument("--config", type=Path, required=True, help='JSON: {"queries": [...], "after_utc": 1704067200}')
     parser.add_argument("--max-records", type=int, default=2000)
+    parser.add_argument(
+        "--per-query",
+        type=int,
+        default=None,
+        help="cap records per query so early queries do not starve later ones (auto-balanced when >1 query)",
+    )
     parser.add_argument("--hits-per-page", type=int, default=100)
     parser.add_argument("--sleep", type=float, default=0.25)
     parser.add_argument("--timeout", type=int, default=12)
@@ -172,7 +183,10 @@ def main() -> None:
     started_at = common.utc_now_iso()
     run_id = args.run_id or f"hn-{int(time.time())}"
     try:
-        rows = collect(cfg, args.max_records, args.hits_per_page, args.sleep, args.timeout, run_id)
+        rows = collect(
+            cfg, args.max_records, args.hits_per_page, args.sleep, args.timeout, run_id,
+            per_query=args.per_query,
+        )
     except Exception as exc:
         common.write_collection_manifest(
             out_path, run_id=run_id, platform="hackernews", connector_id="hackernews-algolia",

@@ -1,6 +1,6 @@
 # 用 CDP 抓取可见页面（文本 + 截图 + OCR）
 
-`askovo capture page` 用用户自己已登录的浏览器（CDP 回环端点，默认 `http://127.0.0.1:9222`）抓取一个**用户有权查看**的页面。它不要求平台 API，也不绕过登录墙或验证码。需要逐条采集 Instagram 评论或 Discord 消息时，使用 `askovo collect --attach-existing`；单页候选＋截图／OCR 仍使用本页的 capture 链。
+`askovo capture page` 用用户自己已登录的浏览器（CDP 回环端点，默认 `http://127.0.0.1:9222`）抓取一个**用户有权查看**的页面。它不要求平台 API，也不绕过登录墙或验证码。需要逐条采集 X / Reddit / Instagram / Discord / YouTube / Bilibili / 微博 / TikTok 评论与帖子时，先用 `askovo browser launch --open-platforms x,reddit,youtube,bilibili` 一键拉起独立隔离配置目录（`~/.askovo/browser-profile`）的本地浏览器，用户手工登录一次后即可用 `askovo collect --cdp-url http://127.0.0.1:9222 --attach-existing` 采集；单页候选＋截图／OCR 仍使用本页的 capture 链。可用 `askovo browser status` 排查本机浏览器与 WebBridge 状态，用 `askovo browser tabs` 查看当前已打开的标签页。
 
 ```bash
 askovo capture page ./cam-study \

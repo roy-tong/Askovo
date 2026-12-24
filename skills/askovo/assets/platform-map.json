@@ -1,13 +1,14 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-11-22",
+  "updated_at": "2026-12-24",
   "scope": "Maps a research region and platform type to concrete platforms, then resolves each platform against the reviewed connector registry. The map encodes availability, not permission: every enabled platform still needs study-specific access, policy, and data-rights review before collection.",
   "platform_types": {
     "forum": "Long-form discussion communities, Q&A threads, and interest boards",
     "social": "Short-post social feeds and public conversations",
     "video": "Video platforms with searchable comments and metadata",
     "ecommerce": "Marketplace product reviews, Q&A, and transaction-linked feedback",
-    "crowdfunding": "Crowdfunding campaigns, creator updates, and backer-facing records"
+    "crowdfunding": "Crowdfunding campaigns, creator updates, and backer-facing records",
+    "open_web": "Keyless public social, Q&A, and search-indexed mainstream community feeds"
   },
   "regions": {
     "overseas": {
@@ -16,25 +17,28 @@
         "social": ["x", "instagram"],
         "video": ["youtube"],
         "ecommerce": ["amazon"],
-        "crowdfunding": ["kickstarter"]
+        "crowdfunding": ["kickstarter"],
+        "open_web": ["bluesky", "stackexchange", "public_web"]
       }
     },
     "cn": {
       "platforms_by_type": {
-        "forum": ["zhihu"],
-        "social": ["weibo"],
+        "forum": ["zhihu", "v2ex"],
+        "social": ["weibo", "public_web"],
         "video": ["bilibili"],
         "ecommerce": ["jd", "taobao"],
-        "crowdfunding": ["modian"]
+        "crowdfunding": ["modian"],
+        "open_web": ["v2ex", "public_web", "stackexchange"]
       }
     },
     "global": {
       "platforms_by_type": {
-        "forum": ["reddit", "discord", "github", "hackernews"],
-        "social": ["x", "instagram"],
-        "video": ["youtube"],
+        "forum": ["reddit", "discord", "github", "hackernews", "stackexchange", "v2ex"],
+        "social": ["x", "instagram", "bluesky", "public_web"],
+        "video": ["youtube", "bilibili"],
         "ecommerce": ["amazon", "jd", "taobao"],
-        "crowdfunding": ["kickstarter"]
+        "crowdfunding": ["kickstarter"],
+        "open_web": ["bluesky", "stackexchange", "v2ex", "public_web"]
       }
     }
   },
@@ -44,8 +48,12 @@
     "instagram": {"transport": "cdp"},
     "discord": {"transport": "cdp"},
     "youtube": {"connector_id": "youtube-google-api-python-client"},
-    "github": {"transport": "cdp"},
-    "hackernews": {"transport": "cdp", "connector_id": "hackernews-api"},
+    "github": {"connector_id": "github-rest-api"},
+    "hackernews": {"connector_id": "hackernews-api"},
+    "bluesky": {"connector_id": "bluesky-public-api"},
+    "stackexchange": {"connector_id": "stackexchange-api"},
+    "v2ex": {"connector_id": "v2ex-public-api"},
+    "public_web": {"connector_id": "public-web-search"},
     "amazon": {"connector_id": "amazon-reviews-2023"},
     "jd": {"connector_id": "jd-comment-spider"},
     "taobao": {"connector_id": "taobao-review-playwright"},
