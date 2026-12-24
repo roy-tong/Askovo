@@ -15,6 +15,7 @@ import research_watch  # noqa: E402
 import sure_engine  # noqa: E402
 
 from askovo.commands.capture_cmds import (
+    command_browser,
     command_capture,
     command_capture_plan,
     command_collect,
@@ -59,7 +60,55 @@ def register_research_parsers(subparsers: argparse._SubParsersAction) -> None:
         "--attach-existing", action="store_true",
         help="attach to the exact already-open authorized page instead of opening a new tab",
     )
+    collect_parser.add_argument(
+        "--fallback-public", action="store_true",
+        help="when API credentials or a local browser are unavailable, fall back to keyless public "
+             "endpoints or public web search indexing (labelled transparently in the manifest) "
+             "instead of halting the task",
+    )
+    collect_parser.add_argument(
+        "--site", default="",
+        help="optional sub-site for multi-site platforms (e.g. Stack Exchange site such as blender, gamedev, photography)",
+    )
     collect_parser.set_defaults(func=command_collect)
+
+    browser_parser = subparsers.add_parser(
+        "browser",
+        help="inspect, launch, or stop the local isolated CDP browser and probe WebBridge readiness",
+    )
+    browser_sub = browser_parser.add_subparsers(dest="browser_action", required=True)
+    browser_status_parser = browser_sub.add_parser(
+        "status", help="check installed browsers, loopback CDP port, open tabs, and WebBridge daemon"
+    )
+    browser_status_parser.add_argument("--port", type=int, default=9222)
+    browser_status_parser.add_argument("--cdp-url", default="")
+    browser_status_parser.add_argument("--daemon-url", default="", help="optional local WebBridge URL")
+    browser_status_parser.set_defaults(func=command_browser)
+
+    browser_launch_parser = browser_sub.add_parser(
+        "launch",
+        help="launch (or reuse) an isolated local Chrome/Chromium/Edge with loopback CDP enabled",
+    )
+    browser_launch_parser.add_argument("--port", type=int, default=9222)
+    browser_launch_parser.add_argument("--profile", default="", help="persistent isolated profile directory (default ~/.askovo/browser-profile)")
+    browser_launch_parser.add_argument("--open-platforms", default="", help="comma-separated platforms to open tabs for, e.g. x,reddit,youtube,bilibili")
+    browser_launch_parser.add_argument("--url", action="append", default=[], help="initial http(s) URL to open (repeatable)")
+    browser_launch_parser.add_argument("--binary", default="", help="explicit path to Chrome/Chromium/Edge executable")
+    browser_launch_parser.add_argument("--wait", type=float, default=12.0, help="seconds to wait for CDP readiness")
+    browser_launch_parser.set_defaults(func=command_browser)
+
+    browser_stop_parser = browser_sub.add_parser(
+        "stop", help="stop the local browser previously launched by `askovo browser launch`"
+    )
+    browser_stop_parser.add_argument("--port", type=int, default=9222)
+    browser_stop_parser.set_defaults(func=command_browser)
+
+    browser_tabs_parser = browser_sub.add_parser(
+        "tabs", help="list open visible tabs on the loopback CDP browser with platform tags"
+    )
+    browser_tabs_parser.add_argument("--port", type=int, default=9222)
+    browser_tabs_parser.add_argument("--cdp-url", default="")
+    browser_tabs_parser.set_defaults(func=command_browser)
 
     capture_parser = subparsers.add_parser(
         "capture", help="capture an authorized visible page via CDP, then review the "

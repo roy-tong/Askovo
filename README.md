@@ -12,7 +12,7 @@ Open-source AI-native empirical research and demand validation. Organize real us
 
 *Scope: empirical research and demand validation, not generic report generation.*
 
-Askovo is an AI-native empirical research and demand validation service for founders, product teams and builders. Bring a product idea, an assumption or a live product. Your agent uses Askovo to find real user and market evidence, test demand and revisit the decision as the evidence changes.
+Askovo is the empirical research and demand-validation engine inside **[OVO Lab](https://roy-tong.github.io/ovo/en.html)** (*Deliver Outcomes, Not Software Seats*). Bring a product idea, an assumption or a live product: Askovo finds real user and market evidence, outputs hash-pinned `product-reasoning.json` pain nodes for downstream growth/ad engines (Growovo, Folovo, Adovo), and revisits the decision whenever new evidence arrives.
 
 [OVO Lab unified website](https://roy-tong.github.io/ovo/) · [Decision replay](https://roy-tong.github.io/Askovo/en/examples/decision-replay.html) · [Quickstart](docs/quickstart.md) · [Current capabilities](docs/feature-status.md)
 
@@ -84,7 +84,7 @@ Run the offline sample first:
 
 <!--OVO:askovo-stable-->
 ```bash
-pipx install askovo==2.40.2
+pipx install askovo==2.41.0
 askovo demo
 ```
 <!--/OVO:askovo-stable-->

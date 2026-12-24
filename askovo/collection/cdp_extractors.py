@@ -197,10 +197,229 @@ CDP_YOUTUBE_EXTRACTOR = r"""
 """
 
 
+CDP_X_EXTRACTOR = r"""
+(() => {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const bodyText = clean(document.body ? document.body.innerText : "");
+  if (/Robot Check|Enter the characters|验证码|异常流量|not a robot|captcha|Are you a robot/i.test(bodyText)) {
+    return {error: "challenge_page"};
+  }
+  const rows = [];
+  const seen = new Set();
+  for (const article of document.querySelectorAll('article[data-testid="tweet"], article')) {
+    const textNode = article.querySelector('[data-testid="tweetText"]');
+    const text = clean(textNode ? textNode.innerText : article.innerText);
+    if (text.length < 15) continue;
+    const time = article.querySelector("time[datetime]");
+    const statusLink = (time && time.closest('a[href*="/status/"]')) || article.querySelector('a[href*="/status/"]');
+    const href = statusLink ? statusLink.getAttribute("href") : "";
+    const statusId = (href.match(/\/status\/(\d+)/) || [])[1] || "";
+    const userNode = article.querySelector('[data-testid="User-Name"]');
+    const authorText = clean(userNode ? userNode.innerText : "");
+    const handleMatch = authorText.match(/@([A-Za-z0-9_]+)/);
+    const author = handleMatch ? "@" + handleMatch[1] : authorText.split(" ")[0] || "";
+    const id = statusId || (href + "#" + text.slice(0, 40));
+    if (seen.has(id)) continue;
+    seen.add(id);
+    rows.push({
+      id: id,
+      title: "X post",
+      text: text,
+      author: author,
+      created_at: time ? time.getAttribute("datetime") || "" : "",
+      source_url: href ? new URL(href, location.href).href : location.href,
+      source_channel: author,
+      source_content_type: location.pathname.includes("/status/") ? "reply" : "post",
+      page_url: location.href
+    });
+  }
+  return {rows: rows, page_title: document.title, page_url: location.href, page_text: bodyText};
+})()
+"""
+
+
+CDP_REDDIT_EXTRACTOR = r"""
+(() => {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const bodyText = clean(document.body ? document.body.innerText : "");
+  if (/Robot Check|Enter the characters|验证码|异常流量|not a robot|captcha|whoa there, pardner/i.test(bodyText)) {
+    return {error: "challenge_page"};
+  }
+  const rows = [];
+  const seen = new Set();
+  const subMatch = location.pathname.match(/\/r\/([^/]+)/);
+  const subreddit = subMatch ? subMatch[1] : "";
+  for (const post of document.querySelectorAll('shreddit-post, [data-testid="post-container"], article')) {
+    const title = clean(post.getAttribute("post-title") || (post.querySelector("h1, h2, h3") || {}).innerText || "");
+    const body = clean((post.querySelector('[slot="text-body"], [data-click-id="text"], p') || {}).innerText || "");
+    const text = clean([title, body].filter(Boolean).join("\n"));
+    if (text.length < 25) continue;
+    const href = post.getAttribute("permalink") || ((post.querySelector('a[href*="/comments/"]') || {}).getAttribute("href")) || "";
+    const id = post.getAttribute("id") || href || String(rows.length);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const time = post.querySelector("time[datetime]");
+    rows.push({
+      id: id,
+      title: title || "Reddit post",
+      text: text,
+      author: clean(post.getAttribute("author") || (post.querySelector('a[href*="/user/"]') || {}).innerText || ""),
+      created_at: post.getAttribute("created-timestamp") || (time ? time.getAttribute("datetime") || "" : ""),
+      source_url: href ? new URL(href, location.href).href : location.href,
+      source_channel: post.getAttribute("subreddit-name") || subreddit,
+      source_content_type: "post",
+      page_url: location.href
+    });
+  }
+  for (const comment of document.querySelectorAll('shreddit-comment, .Comment')) {
+    const body = clean((comment.querySelector('[slot="comment"], p') || comment).innerText || "");
+    if (body.length < 20) continue;
+    const id = comment.getAttribute("thingid") || comment.id || String(rows.length);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const time = comment.querySelector("time[datetime]");
+    const href = comment.getAttribute("permalink") || "";
+    rows.push({
+      id: id,
+      title: "Reddit comment",
+      text: body,
+      author: clean(comment.getAttribute("author") || ""),
+      created_at: time ? time.getAttribute("datetime") || "" : "",
+      source_url: href ? new URL(href, location.href).href : location.href,
+      source_channel: subreddit,
+      source_content_type: "comment",
+      page_url: location.href
+    });
+  }
+  return {rows: rows, page_title: document.title, page_url: location.href, page_text: bodyText};
+})()
+"""
+
+
+CDP_BILIBILI_EXTRACTOR = r"""
+(() => {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const bodyText = clean(document.body ? document.body.innerText : "");
+  if (/验证码|异常流量|安全验证|人机验证|captcha/i.test(bodyText)) {
+    return {error: "challenge_page"};
+  }
+  const rows = [];
+  const seen = new Set();
+  const videoTitle = clean((document.querySelector("h1.video-title, h1") || {}).innerText || document.title || "");
+  for (const node of document.querySelectorAll('.reply-item, .sub-reply-item, .bili-video-card')) {
+    const textNode = node.querySelector('.reply-content, .sub-reply-content, .bili-video-card__info--tit');
+    const text = clean(textNode ? textNode.innerText : node.innerText);
+    if (text.length < 15) continue;
+    const author = clean((node.querySelector('.user-name, .sub-user-name, .bili-video-card__info--author') || {}).innerText || "");
+    const timeText = clean((node.querySelector('.reply-time, .sub-reply-time, .bili-video-card__info--date') || {}).innerText || "");
+    const link = node.querySelector('a[href*="/video/"], a[href]');
+    const href = link ? link.getAttribute("href") : "";
+    const id = (node.getAttribute("data-id") || href || text.slice(0, 48));
+    if (seen.has(id)) continue;
+    seen.add(id);
+    rows.push({
+      id: id,
+      title: videoTitle || "Bilibili item",
+      text: text,
+      author: author,
+      created_at: timeText,
+      date_precision: timeText ? "relative_text" : "unknown",
+      source_url: href ? new URL(href, location.href).href : location.href,
+      source_channel: videoTitle,
+      source_content_type: node.classList.contains("bili-video-card") ? "video" : "comment",
+      page_url: location.href
+    });
+  }
+  return {rows: rows, page_title: document.title, page_url: location.href, page_text: bodyText};
+})()
+"""
+
+
+CDP_WEIBO_EXTRACTOR = r"""
+(() => {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const bodyText = clean(document.body ? document.body.innerText : "");
+  if (/验证码|异常流量|安全验证|人机验证|captcha/i.test(bodyText)) {
+    return {error: "challenge_page"};
+  }
+  const rows = [];
+  const seen = new Set();
+  for (const card of document.querySelectorAll('.card-wrap, article, [class*="Feed_body"]')) {
+    const txtNode = card.querySelector('.txt, [class*="detail_wbtext"]');
+    const text = clean(txtNode ? txtNode.innerText : card.innerText);
+    if (text.length < 20) continue;
+    const author = clean((card.querySelector('.name, [class*="head_name"]') || {}).innerText || "");
+    const timeLink = card.querySelector('.from a, [class*="head-info_time"]');
+    const href = timeLink ? timeLink.getAttribute("href") || "" : "";
+    const timeText = clean(timeLink ? timeLink.innerText : "");
+    const id = card.getAttribute("mid") || href || text.slice(0, 48);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    rows.push({
+      id: id,
+      title: "Weibo post",
+      text: text,
+      author: author,
+      created_at: timeText,
+      date_precision: timeText ? "relative_text" : "unknown",
+      source_url: href ? new URL(href, location.href).href : location.href,
+      source_channel: author,
+      source_content_type: "post",
+      page_url: location.href
+    });
+  }
+  return {rows: rows, page_title: document.title, page_url: location.href, page_text: bodyText};
+})()
+"""
+
+
+CDP_TIKTOK_EXTRACTOR = r"""
+(() => {
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const bodyText = clean(document.body ? document.body.innerText : "");
+  if (/Robot Check|Verify to continue|验证码|异常流量|captcha/i.test(bodyText)) {
+    return {error: "challenge_page"};
+  }
+  const rows = [];
+  const seen = new Set();
+  for (const node of document.querySelectorAll('[data-e2e="comment-level-1"], [data-e2e="comment-level-2"], [data-e2e="search-card-desc"]')) {
+    const text = clean(node.innerText);
+    if (text.length < 15) continue;
+    const container = node.closest('[class*="CommentItem"], [data-e2e="search_top-item"]') || node.parentElement;
+    const author = clean(((container && container.querySelector('[data-e2e="comment-username-1"], [data-e2e="search-card-user-unique-id"]')) || {}).innerText || "");
+    const timeText = clean(((container && container.querySelector('[data-e2e="comment-time-1"], [data-e2e="comment-time-2"]')) || {}).innerText || "");
+    const link = container ? container.querySelector('a[href*="/video/"]') : null;
+    const href = link ? link.getAttribute("href") : "";
+    const id = (href + "#" + author + "#" + text.slice(0, 40));
+    if (seen.has(id)) continue;
+    seen.add(id);
+    rows.push({
+      id: id,
+      title: "TikTok item",
+      text: text,
+      author: author,
+      created_at: timeText,
+      date_precision: timeText ? "relative_text" : "unknown",
+      source_url: href ? new URL(href, location.href).href : location.href,
+      source_channel: author,
+      source_content_type: node.getAttribute("data-e2e") === "search-card-desc" ? "video" : "comment",
+      page_url: location.href
+    });
+  }
+  return {rows: rows, page_title: document.title, page_url: location.href, page_text: bodyText};
+})()
+"""
+
+
 CDP_EXTRACTORS = {
     "instagram": CDP_INSTAGRAM_EXTRACTOR,
     "discord": CDP_DISCORD_EXTRACTOR,
     "youtube": CDP_YOUTUBE_EXTRACTOR,
+    "x": CDP_X_EXTRACTOR,
+    "reddit": CDP_REDDIT_EXTRACTOR,
+    "bilibili": CDP_BILIBILI_EXTRACTOR,
+    "weibo": CDP_WEIBO_EXTRACTOR,
+    "tiktok": CDP_TIKTOK_EXTRACTOR,
 }
 
 

@@ -262,6 +262,8 @@ def cli_collect(args: Any) -> int:
             account=str(getattr(args, "account", "") or ""),
             account_policy_path=(Path(args.account_policy)
                                  if getattr(args, "account_policy", "") else None),
+            fallback_public=bool(getattr(args, "fallback_public", False)),
+            site=str(getattr(args, "site", "") or ""),
         )
     except (OSError, ValueError, json.JSONDecodeError, RuntimeError, ConnectionError, urllib.error.URLError) as exc:
         print(str(exc), file=sys.stderr)

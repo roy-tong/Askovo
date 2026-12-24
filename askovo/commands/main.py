@@ -13,7 +13,7 @@ DECIDE_ACTIONS = ("start", "status", "result", "brief", "backlog", "review", "de
 CLI_COMMANDS = {
     "init", "plan", "signals", "lexicon", "report", "demo", "route", "mode", "explore",
     "external-research", "do", "domains",
-    "methods", "method-check", "catalog", "platforms", "capture", "collect", "research", "loop",
+    "methods", "method-check", "catalog", "platforms", "browser", "capture", "collect", "research", "loop",
     "analyze", "answer", "instruments", "import", "queue",
     "codebook", "chain", "chain-node", "demand-judgment", "evidence", "study", "context",
     "observation", "semantic", "metric", "economics", "psm", "market", "portfolio", "decision", "followup", "decide",

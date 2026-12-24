@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-22",
+  "generated_at": "2026-12-24",
   "platforms": [
     {
       "id": "github",
@@ -116,7 +116,7 @@
       "bulk": "limited",
       "freshness": "high",
       "decision": "limited",
-      "adapter": "none",
+      "adapter": "x",
       "limits": [
         "API tiers are paid and rate-limited",
         "Historical access depends on tier",
@@ -181,6 +181,7 @@
       "id": "instagram",
       "name": "Instagram",
       "domains": [
+        "software",
         "consumer",
         "mobile"
       ],
@@ -222,6 +223,7 @@
       "id": "tiktok",
       "name": "TikTok",
       "domains": [
+        "software",
         "consumer",
         "mobile"
       ],
@@ -244,7 +246,7 @@
       "bulk": "limited",
       "freshness": "high",
       "decision": "limited",
-      "adapter": "none",
+      "adapter": "x",
       "limits": [
         "Research API requires eligibility",
         "Display API is limited",
@@ -326,7 +328,7 @@
       "bulk": "limited",
       "freshness": "medium",
       "decision": "limited",
-      "adapter": "none",
+      "adapter": "x",
       "limits": [
         "No general bulk review API",
         "Customer-reviews RSS endpoint retired (returns empty); do not plan it",
@@ -365,7 +367,7 @@
       "bulk": "limited",
       "freshness": "medium",
       "decision": "limited",
-      "adapter": "none",
+      "adapter": "x",
       "limits": [
         "No general public review bulk API",
         "Third-party providers need license",
@@ -449,6 +451,7 @@
       "id": "bilibili",
       "name": "Bilibili",
       "domains": [
+        "software",
         "consumer",
         "mobile",
         "automotive",
@@ -472,7 +475,7 @@
       "bulk": "limited",
       "freshness": "high",
       "decision": "limited",
-      "adapter": "none",
+      "adapter": "x",
       "limits": [
         "Public endpoints subject to terms/anti-bot",
         "No guaranteed bulk",
@@ -524,6 +527,7 @@
       "id": "xiaohongshu",
       "name": "小红书",
       "domains": [
+        "software",
         "consumer",
         "mobile"
       ],
@@ -943,6 +947,165 @@
         "Servers without public invites are missing"
       ],
       "notes": "仅用户登录会话内的授权可见频道（用户手工登录；不代输凭据、不导 cookie；不做挑战绕过）。采集器 collect_cdp_discord.py；基建结论与节奏约束见 cdp-collection-playbook.md。"
+    },
+    {
+      "id": "bluesky",
+      "name": "Bluesky",
+      "domains": [
+        "software",
+        "consumer",
+        "mobile",
+        "hardware",
+        "automotive"
+      ],
+      "data_types": [
+        "posts",
+        "replies",
+        "profiles"
+      ],
+      "claim_fit": [
+        "need",
+        "acceptance",
+        "usability",
+        "commercial"
+      ],
+      "access_modes": [
+        "official_api"
+      ],
+      "auth": "none",
+      "bulk": "yes",
+      "freshness": "high",
+      "decision": "supported",
+      "adapter": "bluesky",
+      "limits": [
+        "Public AppView search API is rate-limited; paginate with cursor",
+        "User base skews toward global creators, tech, media and early adopters"
+      ],
+      "bias": [
+        "Public-post reach bias",
+        "English/global creator skew",
+        "Reposts are distribution, not demand"
+      ],
+      "notes": "AT Protocol 官方公开只读检索接口（public.api.bsky.app），免账号免 API Key，适合海外实时社交与创作者/大众消费讨论。"
+    },
+    {
+      "id": "stackexchange",
+      "name": "Stack Exchange（多垂直社区）",
+      "domains": [
+        "software",
+        "hardware",
+        "consumer",
+        "mobile",
+        "automotive"
+      ],
+      "data_types": [
+        "questions",
+        "answers",
+        "comments",
+        "tags"
+      ],
+      "claim_fit": [
+        "need",
+        "usability",
+        "acceptance"
+      ],
+      "access_modes": [
+        "official_api"
+      ],
+      "auth": "none",
+      "bulk": "yes",
+      "freshness": "high",
+      "decision": "supported",
+      "adapter": "stackexchange",
+      "limits": [
+        "Anonymous quota 300 req/day per IP; set --site (e.g. blender, gamedev, video, photography, money, cooking)",
+        "Closed or duplicate questions may be omitted"
+      ],
+      "bias": [
+        "Active help-seeker self-selection",
+        "Question wording and moderation bias"
+      ],
+      "notes": "官方公开 API 2.3（CC BY-SA），免 API Key 可访问 180+ 垂直与大众社区（Blender、摄影、视频制作、游戏、理财、旅行、育儿等），国内直连稳定。"
+    },
+    {
+      "id": "v2ex",
+      "name": "V2EX（中文大众与产品社区）",
+      "domains": [
+        "software",
+        "hardware",
+        "consumer",
+        "mobile",
+        "automotive"
+      ],
+      "data_types": [
+        "posts",
+        "comments",
+        "nodes"
+      ],
+      "claim_fit": [
+        "need",
+        "acceptance",
+        "usability",
+        "commercial"
+      ],
+      "access_modes": [
+        "official_api",
+        "public_endpoints"
+      ],
+      "auth": "none",
+      "bulk": "limited",
+      "freshness": "high",
+      "decision": "supported",
+      "adapter": "v2ex",
+      "limits": [
+        "Public v1 JSON endpoints expose latest/hot/node topics with polite rate limits",
+        "Skews toward Chinese urban tech, creator, and digital-consumer users"
+      ],
+      "bias": [
+        "Chinese urban internet-user skew",
+        "Active-poster self-selection"
+      ],
+      "notes": "中文公开主题与讨论社区，提供官方公开只读 JSON 接口，国内直连免凭证，适合中文 ToC 软件、数码、消费与效率工具痛点发现。"
+    },
+    {
+      "id": "public_web",
+      "name": "公开网页与社区检索聚合（含 X/小红书/知乎/B站公开索引）",
+      "domains": [
+        "software",
+        "hardware",
+        "consumer",
+        "mobile",
+        "automotive"
+      ],
+      "data_types": [
+        "posts",
+        "articles",
+        "discussions",
+        "reviews"
+      ],
+      "claim_fit": [
+        "need",
+        "acceptance",
+        "commercial"
+      ],
+      "access_modes": [
+        "public_web_search_index"
+      ],
+      "auth": "none",
+      "bulk": "yes",
+      "freshness": "high",
+      "decision": "supported",
+      "adapter": "public_web",
+      "limits": [
+        "Returns publicly indexed search snippets and titles (discovery-grade unless linked primary text is fetched and reviewed)",
+        "Does not bypass login walls, paywalls, or anti-bot challenges",
+        "SEO content farms and promotional posts must be screened before judgment"
+      ],
+      "bias": [
+        "Search-engine ranking and SEO bias",
+        "Snippet truncation bias"
+      ],
+      "notes": "免 API Key 公开搜索引擎与 RSS 聚合通道（DuckDuckGo HTML / Bing RSS / Google News RSS，或可选自有检索环境变量），支持按站点过滤发现 X/Reddit/小红书/知乎/B站等公开索引讨论，严格标为发现级来源，保证缺凭证或无浏览器时任务不断流。"
     }
   ]
 }

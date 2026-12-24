@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "reviewed_at": "2026-11-24",
+  "reviewed_at": "2026-12-24",
   "scope": "Open-source GitHub projects that an independent third-party researcher could inspect, fork, or wrap for Askovo studies.",
   "decisions": {
     "supported": "May be selected after study-specific platform, privacy, retention, and data-rights review.",
@@ -424,6 +424,133 @@
         "Bilibili stays on authorized exports or the CDP authorized-visible-page exception with its own gates."
       ],
       "policy_url": "https://www.bilibili.com/blackboard/account-useragreement.html"
+    },
+    {
+      "id": "github-rest-api",
+      "platform": "github",
+      "upstream_repo": "roy-tong/Askovo",
+      "upstream_url": "https://github.com/roy-tong/Askovo",
+      "reviewed_revision": "2.40.2",
+      "license": "MIT",
+      "last_push_at_review": "2026-12-24",
+      "tier": "official_api",
+      "decision": "supported",
+      "allowed_access_bases": [
+        "official_api"
+      ],
+      "acquisition_mechanism": "GitHub official REST Search API (optional GITHUB_TOKEN for higher limits)",
+      "usable_scope": [
+        "issues",
+        "repositories",
+        "public issue discussions"
+      ],
+      "limits": [
+        "Unauthenticated search API is limited to 10 requests/minute; set GITHUB_TOKEN for 30 req/min.",
+        "Developer/OSS skew; does not represent non-technical consumers."
+      ],
+      "policy_url": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service"
+    },
+    {
+      "id": "bluesky-public-api",
+      "platform": "bluesky",
+      "upstream_repo": "bluesky-social/atproto",
+      "upstream_url": "https://github.com/bluesky-social/atproto",
+      "reviewed_revision": "atproto-public-appview-v1",
+      "license": "MIT",
+      "last_push_at_review": "2026-12-24",
+      "tier": "official_api",
+      "decision": "supported",
+      "allowed_access_bases": [
+        "official_api"
+      ],
+      "acquisition_mechanism": "Official Bluesky public AppView XRPC search API (public.api.bsky.app, no auth required)",
+      "usable_scope": [
+        "public posts",
+        "timestamps",
+        "author handles",
+        "engagement counts"
+      ],
+      "limits": [
+        "Public read-only endpoint is rate-limited; keep polite cadence.",
+        "Global creator and early-adopter skew; reposts are distribution, not demand."
+      ],
+      "policy_url": "https://bsky.social/about/support/tos"
+    },
+    {
+      "id": "stackexchange-api",
+      "platform": "stackexchange",
+      "upstream_repo": "roy-tong/Askovo",
+      "upstream_url": "https://github.com/roy-tong/Askovo",
+      "reviewed_revision": "api-2.3",
+      "license": "MIT",
+      "last_push_at_review": "2026-12-24",
+      "tier": "official_api",
+      "decision": "supported",
+      "allowed_access_bases": [
+        "official_api"
+      ],
+      "acquisition_mechanism": "Official Stack Exchange REST API 2.3 (anonymous 300 req/day quota, CC BY-SA)",
+      "usable_scope": [
+        "questions",
+        "search results across 180+ vertical sites (blender, gamedev, photography, video, money, etc.)",
+        "tags and scores"
+      ],
+      "limits": [
+        "Anonymous quota is 300 requests/day per IP; honor API backoff header.",
+        "Help-seeker self-selection bias; preserve site attribution."
+      ],
+      "policy_url": "https://api.stackexchange.com/docs/terms-of-use"
+    },
+    {
+      "id": "v2ex-public-api",
+      "platform": "v2ex",
+      "upstream_repo": "roy-tong/Askovo",
+      "upstream_url": "https://github.com/roy-tong/Askovo",
+      "reviewed_revision": "v1-public",
+      "license": "MIT",
+      "last_push_at_review": "2026-12-24",
+      "tier": "official_api",
+      "decision": "supported",
+      "allowed_access_bases": [
+        "official_api",
+        "public_endpoints"
+      ],
+      "acquisition_mechanism": "V2EX public read-only JSON API (latest, hot, and node topics)",
+      "usable_scope": [
+        "public topics",
+        "node metadata",
+        "reply counts"
+      ],
+      "limits": [
+        "Public v1 JSON endpoints are rate-limited; use polite cadence.",
+        "Skews toward Chinese digital-consumer and creator demographics."
+      ],
+      "policy_url": "https://www.v2ex.com/help/api"
+    },
+    {
+      "id": "public-web-search",
+      "platform": "public_web",
+      "upstream_repo": "roy-tong/Askovo",
+      "upstream_url": "https://github.com/roy-tong/Askovo",
+      "reviewed_revision": "1.0",
+      "license": "MIT",
+      "last_push_at_review": "2026-12-24",
+      "tier": "public_search_index",
+      "decision": "supported",
+      "allowed_access_bases": [
+        "public_web_search_index"
+      ],
+      "acquisition_mechanism": "Keyless public web search & RSS index aggregation (DuckDuckGo HTML / Bing RSS / Google News RSS)",
+      "usable_scope": [
+        "publicly indexed titles and snippets",
+        "site-filtered discovery across mainstream consumer platforms",
+        "public timestamps and URLs"
+      ],
+      "limits": [
+        "Snippets are discovery-grade (capped at E1 unless primary source is fetched and reviewed).",
+        "Never bypasses login walls, paywalls, or anti-bot challenges; screen SEO spam."
+      ],
+      "policy_url": "https://duckduckgo.com/terms"
     }
   ]
 }

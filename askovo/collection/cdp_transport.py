@@ -87,7 +87,7 @@ else:  # pragma: no cover - standalone fallback without ovo-lab
         def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
             return None
 
-    _CDP_OPENER = urllib.request.build_opener(_NoRedirect)
+    _CDP_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
 
     class _WebSocket:
         """Minimal RFC6455 loopback client for Chrome DevTools Protocol (ws:// only)."""

@@ -8,7 +8,7 @@
 askovo platforms "家用摄像头夜间告警的用户抱怨" --domain hardware --bulk
 ```
 
-内置 23 类平台/来源：GitHub、Reddit、X、YouTube、Instagram、TikTok、Amazon、App Store、Google Play、Hacker News、Stack Overflow、Bilibili、微博、知乎、小红书、京东、淘宝、Kickstarter，以及访谈、问卷、工单、遥测、实验室报告。
+内置 27 类平台/来源：Bluesky、X、Reddit、YouTube、Instagram、TikTok、Stack Exchange（多垂直社区）、V2EX、公开网页与社区检索聚合（`public_web`）、GitHub、Hacker News、Stack Overflow、Amazon、App Store、Google Play、Bilibili、微博、知乎、小红书、京东、淘宝、Kickstarter、Discord，以及访谈、问卷、工单、遥测、实验室报告。
 
 每个平台记录：
 
@@ -37,11 +37,18 @@ askovo platforms "家用摄像头夜间告警的用户抱怨" --domain hardware 
 
 | 平台 | 通道 | 环境变量 |
 |---|---|---|
+| Bluesky | AT Protocol 官方公开检索 API（大众社交） | 免账号、免 Key |
+| Stack Exchange | 官方 API 2.3（`--site blender,gamedev,video,photography` 等 180+ 社区） | 免 Key（可选 `STACKEXCHANGE_API_KEY`） |
+| V2EX | 公开只读 JSON API + 公开索引补充（中文社区） | 免账号、免 Key |
+| `public_web` | 公开网页/RSS 检索聚合（Bing RSS / DDG HTML / Google News RSS） | 免 Key（可选 `TAVILY_API_KEY`） |
+| X | 官方 API v2 / 专用 CDP 提取器 / `--fallback-public` 公开索引 | `X_BEARER_TOKEN`（可选）；无 Key 时用 `askovo browser launch --open-platforms x` 或 `--fallback-public` |
 | GitHub | 官方 Search API | `GITHUB_TOKEN`（可选，提高限额） |
-| Reddit | 官方 Data API | `ASKOVO_REDDIT_CLIENT_ID` / `ASKOVO_REDDIT_CLIENT_SECRET` / `ASKOVO_REDDIT_USER_AGENT` |
-| YouTube | 官方 Data API 优先；项目内部 innertube 受限公开端点 | 与官方 API 分开审查，标 `public_endpoint_limited` |
-| Hacker News | Algolia 公共 API | 无账号；按限速与偏差说明使用 |
+| Reddit | 官方 Data API；缺凭证时自动降级公开只读 JSON → Arctic Shift → `--fallback-public` | `ASKOVO_REDDIT_CLIENT_ID` / `ASKOVO_REDDIT_CLIENT_SECRET`（可选） |
+| YouTube | 官方 Data API 优先；免 Key `innertube` 公开端点 | 免 Key 可用，标 `public_endpoint_limited` |
+| Hacker News | Algolia 公共 API | 免账号、免 Key |
 | 本地 fixture/授权导出 | JSONL/CSV | — |
+
+缺少 API 凭证或运行在无浏览器沙箱时，可在任意平台命令后追加 `--fallback-public`：Askovo 不会绕过登录墙或反爬，而是透明降级到公开搜索引擎索引（`site:<domain>`，发现级片段）并在 manifest 中标注 `fallback_used: true` 与 `access_basis: public_web_search_index`，以保障研究任务不断流。
 
 其他平台（Instagram、Amazon、X、TikTok、App Store 等）主 CLI 当前没有内置批量适配器，`collect` 会返回 `3` 并给出导入/授权导出路径。`adapter=none` 表示主 CLI 能力，不等于平台目录拒绝，也不等于独立工具箱不存在采集脚本。
 

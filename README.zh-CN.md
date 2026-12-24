@@ -12,7 +12,7 @@
 
 *边界：实证研究与需求验证，不是通用研究报告生成。*
 
-Askovo 是面向创业者、产品团队和创造者的 AI 原生实证研究与需求验证服务。带来一个产品想法、一个假设或一个已上线产品；你的 Agent 用 Askovo 找到真实用户与市场证据、验证需求，并在证据变化时复审决定。
+Askovo 是 **[OVO Lab](https://roy-tong.github.io/ovo/en.html)**（*Deliver Outcomes, Not Software Seats*）旗下的实证研究与需求验证引擎。带来一个产品想法、一个假设或一个已上线产品：Askovo 找到真实用户与市场证据，输出哈希锁定的 `product-reasoning.json` 痛点节点供下游增长与买量引擎（Growovo、Folovo、Adovo）消费，并在新证据到达时复审决定。
 
 [OVO Lab 统一官网](https://roy-tong.github.io/ovo/) · [决策重放](https://roy-tong.github.io/Askovo/examples/decision-replay.html) · [快速开始](docs/quickstart.md) · [当前能力](docs/feature-status.md)
 
@@ -84,7 +84,7 @@ AI 扩大个体职责的速度，快于它扩大专业能力的速度。产品�
 
 <!--OVO:askovo-stable-->
 ```bash
-pipx install askovo==2.40.2
+pipx install askovo==2.41.0
 askovo demo
 ```
 <!--/OVO:askovo-stable-->

@@ -168,6 +168,60 @@ def request_json(url: str, *, timeout: int = 30, retries: int = 3, user_agent: O
     raise RuntimeError(f"request failed after {retries} attempts: {safe_url}") from last_error
 
 
+def collect_json_pages(
+    build_url: Any, parse_page: Any, *,
+    access_basis: str = "",
+    source: str = "",
+    initial_cursor: Any = None,
+    item_key: Any = None,
+    max_requests: int = 10,
+    max_records: int = 500,
+    max_seconds: float = 60.0,
+    timeout: int = 30,
+    retries: int = 3,
+) -> Dict[str, Any]:
+    started = time.monotonic()
+    cursor = initial_cursor
+    items: List[Dict[str, Any]] = []
+    seen = set()
+    duplicates = 0
+    requests = 0
+    complete = False
+    while requests < max_requests and len(items) < max_records:
+        if time.monotonic() - started >= max_seconds:
+            break
+        payload = request_json(build_url(cursor), timeout=timeout, retries=retries)
+        requests += 1
+        page = parse_page(payload) or {}
+        page_items = page.get("items") or []
+        next_cursor = page.get("next_cursor")
+        for item in page_items:
+            key = item_key(item) if item_key is not None else None
+            if key is not None:
+                if key in seen:
+                    duplicates += 1
+                    continue
+                seen.add(key)
+            if len(items) >= max_records:
+                break
+            items.append(item)
+        if not page_items or next_cursor is None:
+            complete = True
+            break
+        if next_cursor == cursor:
+            break
+        cursor = next_cursor
+    return {
+        "items": items,
+        "requests": requests,
+        "duplicates": duplicates,
+        "complete": complete,
+        "next_cursor": None if complete else cursor,
+        "access_basis": access_basis,
+        "source": source,
+    }
+
+
 def build_url(base: str, params: Dict[str, Any]) -> str:
     clean = {k: v for k, v in params.items() if v is not None}
     return base + "?" + urllib.parse.urlencode(clean)
@@ -216,14 +270,18 @@ def clean_text(text: str | None) -> str:
 
 
 def stable_text_hash(text: str | None) -> Optional[str]:
-    cleaned = clean_text(text).lower()
-    if not cleaned:
+    raw = clean_text(text).lower()
+    if not raw:
         return None
-    cleaned = re.sub(r"https?://\S+", " URL ", cleaned)
+    cleaned = re.sub(r"https?://\S+", " URL ", raw)
     cleaned = re.sub(r"\W+", " ", cleaned)
     cleaned = WS_RE.sub(" ", cleaned).strip()
     if not cleaned:
         return None
+    # Bare URL inputs collapse to the single token "URL" after substitution,
+    # causing every distinct URL to collide on the same hash.
+    if cleaned.lower() == "url":
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
     return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()[:24]
 
 

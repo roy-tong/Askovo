@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.41.0 — 2026-12-24
+
+### Added
+
+- **`askovo browser` local CDP browser manager** (`status` / `launch` / `stop` / `tabs`): launches an isolated persistent Chrome/Edge profile with CDP on a loopback port, pre-opens platform tabs, lists tagged tabs for `--attach-existing`, and reports WebBridge daemon readiness (`askovo/collection/browser_bridge.py`).
+- **Keyless public collectors** (`askovo/collection/public_collectors.py`): Bluesky public search via AT Protocol, Stack Exchange API 2.3 multi-site search (`--site`), V2EX public read-only topics, and `public_web` public web/RSS search aggregation (Bing RSS / DuckDuckGo HTML / Google News RSS; optional `TAVILY_API_KEY`).
+- **Transparent `--fallback-public` for `askovo collect`**: when API credentials or a CDP browser are unavailable, supported platform collection falls back to discovery-grade public web search (`site:<domain>`) with explicit `fallback_used: true` and `access_basis: public_web_search_index` in the manifest — never bypassing login walls or anti-bot challenges. Reddit public JSON falls back further to Arctic Shift public threads (`collect_arctic_threads.py`).
+- **Expanded CDP extractors and route templates**: additional visible-page CDP extractors, new platform catalog routes and CSV route templates for Bluesky, Stack Exchange, V2EX, Bilibili and public web, plus platform allocation and platform-fit updates (cataloged platform families expanded to 27).
+
+### Changed
+
+- Registry and catalog documentation updates: `open-source-connectors.json`, `platform-catalog.json`, `platform-map.json`, `docs/connectors.md`, `docs/cli.md` and Skill platform/task-continuity guidance.
+
+### Verification
+
+- Full suite: 1345 tests pass (1 conditional skip); Arctic thread connector and shared cursor pagination covered by unit tests including real cursor/dedup/budget behavior. `askovo check examples/sample-study --stage full`, `askovo demo` and `askovo doctor` pass.
+
 ## 2.40.2 — 2026-12-23
 
 ### Fixed
@@ -176,7 +193,7 @@
 ### Fixed
 
 - Native case, shared-content and proof-export discovery accept both `ovo-lab/` and legacy `ovo-acceptance/` checkouts, preferring the current name. Family integration tests now target the current directory instead of silently skipping after the rename.
-- Current document and contract references point to `01-族级文档/`; the obsolete `ai输出` compatibility symlink is removed. Historical changelog entries remain unchanged.
+- Current document and contract references point to `01-AI资料/族级文档/`; the obsolete `ai输出` compatibility symlink is removed. Historical changelog entries remain unchanged.
 
 ### Verification
 

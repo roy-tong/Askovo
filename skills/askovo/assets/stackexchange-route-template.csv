@@ -1,0 +1,6 @@
+route_id,corpus_role,site,query_family,query,target_records,cap_share,connector_id,access_basis,decision_use,known_bias
+se-direct-01,direct_solution,blender,solution_response,"product OR tool workflow",20,0.20,stackexchange-api,official_api,Observe direct tool/workflow feedback,Help-seeker self-selection
+se-scene-01,open_scene,blender,problem_and_workaround,"task problem workaround",20,0.20,stackexchange-api,official_api,Recover task friction and existing workarounds,Site-specific audience skew
+se-reject-01,substitute_rejector,gamedev,rejection_and_alternative,"alternative OR limitations OR why not",20,0.20,stackexchange-api,official_api,Find rejection and substitute workflows,Technical/prosumer skew
+se-support-01,post_purchase_support,video,deployment_and_retention,"export OR pipeline OR performance issue",20,0.20,stackexchange-api,official_api,Observe production and export friction,Troubleshooting posts overrepresented
+se-control-01,control,photography,absence_and_satisfaction,"standard workflow OR good enough",20,0.20,stackexchange-api,official_api,Find satisfied baseline workflows,Lower direct product relevance

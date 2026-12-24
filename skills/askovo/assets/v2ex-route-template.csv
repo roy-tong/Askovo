@@ -1,0 +1,6 @@
+route_id,corpus_role,node,query_family,query,target_records,cap_share,connector_id,access_basis,decision_use,known_bias
+v2ex-direct-01,direct_solution,create,solution_response,"产品 体验 评测",20,0.20,v2ex-public-api,official_api,Observe direct Chinese user response,Chinese urban tech/consumer skew
+v2ex-scene-01,open_scene,qna,problem_and_workaround,"痛点 怎么解决 替代",20,0.20,v2ex-public-api,official_api,Recover scenes tasks and workarounds,Active-poster self-selection
+v2ex-reject-01,substitute_rejector,apple,rejection_and_alternative,"退订 放弃 不值 换回",20,0.20,v2ex-public-api,official_api,Find rejection and adequate substitutes,Vocal dissatisfaction skew
+v2ex-support-01,post_purchase_support,share,deployment_and_retention,"使用 翻车 问题 成本",20,0.20,v2ex-public-api,official_api,Observe post-adoption friction and cost,Failure reports overrepresented
+v2ex-control-01,control,life,absence_and_satisfaction,"够用 没必要 现成工具",20,0.20,v2ex-public-api,official_api,Find satisfied baseline and non-consumption,Lower direct product relevance
