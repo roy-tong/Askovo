@@ -452,9 +452,9 @@ def import_material(
         accepted.append(record)
         existing_by_id[record_id] = record
         existing_by_text[text_hash] = record
-    with evidence_path.open("a", encoding="utf-8") as handle:
-        for record in accepted:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    if accepted:
+        with evidence_path.open("a", encoding="utf-8") as handle:
+            handle.writelines(json.dumps(record, ensure_ascii=False) + "\n" for record in accepted)
     added = len(accepted)
     for family in {str(record.get("source_family") or source_family) for record in records}:
         _ensure_imported_source_plan(study_dir, family, added or len(records))

@@ -35,6 +35,11 @@ def _ensure_askovo_package() -> None:
 
 _ensure_askovo_package()
 
+if __name__ == "__main__" and sys.argv[1:] and (
+        sys.argv[1] in ("--help", "-h", "--version", "init", "import", "analyze")):
+    from askovo.commands.main import main as _script_main
+    raise SystemExit(_script_main())
+
 from askovo.audit import design_checks as _audit_design_checks  # noqa: E402
 from askovo.audit import models as _audit_models  # noqa: E402
 from askovo.audit import platform_checks as _audit_platform_checks  # noqa: E402
