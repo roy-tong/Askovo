@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.41.1 — 2026-12-25
+
+### Changed
+
+- Performance and architecture modernization (merged PR #86): light parser fast paths for init/import/analyze, batched evidence ingestion and decomposition of capture-review, loop, research-delta and semantic monoliths into semantic submodules with public facades preserved.
+
+### Verification
+
+- Askovo offline test suites pass on release CI; candidate family guards pass.
+
 ## 2.41.0 — 2026-12-24
 
 ### Added
