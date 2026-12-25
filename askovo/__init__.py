@@ -14,7 +14,11 @@ def _read_version() -> str:
             continue
         if value:
             return value
-    return "dev"
+    try:
+        from importlib.metadata import version as _pkg_version
+        return _pkg_version("askovo")
+    except Exception:
+        return "dev"
 
 
 __version__ = _read_version()
