@@ -146,6 +146,29 @@ def main() -> int:
         _run(MCP, rest)
         return 0
 
+    if cmd == "deliver-study":
+        import argparse
+        import json
+        from pathlib import Path
+        from .deliver_study import deliver_study
+
+        parser = argparse.ArgumentParser(prog="askovo deliver-study",
+                                         description="Single-call study brief packer with citation closure check")
+        parser.add_argument("--input", required=True, help="JSON file with study_id, title, signals, citations, findings")
+        parser.add_argument("--out-dir", default="")
+        opts = parser.parse_args(rest)
+        data = json.loads(Path(opts.input).read_text(encoding="utf-8"))
+        res = deliver_study(
+            study_id=str(data.get("study_id") or ""),
+            title=str(data.get("title") or ""),
+            signals=data.get("signals") or (),
+            citations=data.get("citations") or (),
+            findings=data.get("findings") or (),
+            out_dir=Path(opts.out_dir) if opts.out_dir else None,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if res.get("status") == "PASS" else 1
+
     from askovo.commands.main import main as commands_main
 
     return int(commands_main([cmd, *rest]))
