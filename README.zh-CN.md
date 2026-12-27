@@ -6,6 +6,9 @@
 
 # Askovo
 
+> [!IMPORTANT]
+> **产品线整合公告（2026-12）：** Askovo 的一手用户与市场研究、七节点商业痛点主链、需求验证实验与 IPD 组合决策能力现已整体并入 **[Resovo (`roy-tong/Resovo`)](https://github.com/roy-tong/Resovo)**（[Resovo 产品页](https://roy-tong.github.io/ovo/resovo/)）。命令行继续保留 `askovo` 兼容别名，新研究任务请直接前往 **[Resovo](https://github.com/roy-tong/Resovo)**。
+
 **发现真实需求，验证产品想法。**
 
 开源 AI 实证研究与需求验证服务。组织真实用户研究、检验需求假设，交回证据、反例和可复审的产品决定。
