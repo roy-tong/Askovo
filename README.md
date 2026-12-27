@@ -6,6 +6,9 @@
 
 # Askovo
 
+> [!IMPORTANT]
+> **Consolidation Notice (2026-12):** Askovo's primary user/market research, seven-node buyer-pain reasoning chain, demand validation, and IPD portfolio capabilities have been consolidated into **[Resovo (`roy-tong/Resovo`)](https://github.com/roy-tong/Resovo)** ([Product Page](https://roy-tong.github.io/ovo/resovo/en.html)) as its Market Research Mode. Existing `askovo` CLI commands remain supported via compatibility aliases; please start new projects in **[Resovo](https://github.com/roy-tong/Resovo)**.
+
 **Build what people actually need.**
 
 Open-source AI-native empirical research and demand validation. Organize real user research, test demand assumptions, and return evidence, counterevidence and a reviewable product decision.
