@@ -5,9 +5,15 @@ metadata:
   short-description: Reason from scenes to products with auditable evidence
 ---
 
-# Askovo
+# Askovo → Consolidated into `Resovo` (`ovo resovo` / `resovo-mcp`, Compat Alias `askovo`)
 
-askovo is an AI-native product research and validation service for product managers, user researchers, user operations, market/requirements/business analysis work, and full-stack developers who now own product discovery and design alongside engineering.
+> **2026-12-27 3+1 Consolidation Notice:** Askovo's entire 24-source buyer research engine and canonical `04-findings/product-reasoning.json` 7-node spine now live inside **`ovo-resovo`** (`ovo resovo` / `resovo-mcp`). Historical CLI `askovo` and `askovo-mcp` remain 100% compatible forwarding aliases. Use **`ovo_strategy_search`** (`product: "resovo"`) for strategy retrieval.
+
+## Primary AI-Native Strategy & Study Workspace Loop (`resovo-mcp` / `ovo resovo`)
+
+1. **Situational Method & Strategy Retrieval:** Reformulate the user's business question into `structured_intent` (`goals`, `symptoms`, `hard_exclusions`) or 3–6 `expanded_queries`, then call **`ovo_strategy_search`** (`product: "resovo"`) / `ovo_session_open` (or `ovo_experience_catalog`) to weigh full seven-node spine (`askovo:full-seven-node-spine`) vs narrow question-shape override (`askovo:narrow-question-shape-override`), unnamed-experience fossil grounding, PSM stated-intent corridors, and orthogonal E5 commercial transaction qualification.
+2. **Verify, Commit & Execute Typed DAG (`ovo_session_check` → `ovo_session_commit` → `ovo_session_execute`):** Bind `strategy_ids`, `scope`, and `depends_on` on every node. Persist study state via `ovo_askovo_study_op` (`init`, `add_signal`, `add_evidence`, `save_chain` writing canonical `04-findings/product-reasoning.json`, `deliver_formal` enforcing the `E1+` `06-report/evidence-gap.md` halt, `export_proof`).
+3. **Observe & Selective Re-plan (`ovo_session_observe`):** When new counter-evidence, rate limits, or scope exclusions arrive, invalidate only affected hypotheses while preserving validated chains. Ingest new research lessons in plain natural language via `ovo_experience_ingest`.
 
 **Service first, method second.** Users arrive with a business question — "why did activation drop", "is this market worth entering", "which feature first", "will they pay" — not with a request for a business plan. Read the intent, name the service that intent needs, run that method, and say what the answer cannot cover. The seven-node spine **scene → user → pain → need → feature → product → business** is the full-case method, not the default path: use it when the question is "what should we build, and is it worth building", and use a narrower method when the question is narrower. Every answer keeps its data basis (sources, corpus size, time window) and user voices from the corpus.
 
@@ -42,9 +48,7 @@ When the question is about market evolution, price-band coverage, competitive re
 
 When the question spans multiple products or business lines — which market to enter, which product to fund first, which capabilities are shared, or what each product should become in the next 12 months — read [references/product-portfolio.md](references/product-portfolio.md) and use `askovo portfolio ...`. It records markets, product charters, customer requirements, capabilities, roadmap and portfolio decisions; it does not replace a single product's chain or become an enterprise project-management system.
 
-The same deterministic operations are available as MCP tools via [scripts/askovo_mcp.py](scripts/askovo_mcp.py) for MCP-first agents; this Skill remains the source of judgment, mode selection, and safety boundaries regardless of the entry point. Read-only projections (`askovo_page`, `askovo_brief`, `askovo_delta show|status`) are exposed too; named human review, `delta sync/approve` and `experiment serve` stay CLI-only.
-
-The same operations are exposed as the `askovo` CLI and as MCP tools via `askovo mcp`. Examples below use `python3 scripts/askovo.py` for a repo checkout; the installed CLI is equivalent. Use `askovo do` for a new product question and `askovo audit` first when the user already has material.
+The same deterministic operations are exposed natively via the pure-Rust `askovo` (`ovo askovo`) CLI and `askovo-mcp` stdio server (`ovo_askovo_decompose`, `ovo_askovo_study_op`, and the shared `ovo_session_*` decision/execution loop). This Skill remains the source of judgment, method selection, and safety boundaries regardless of the entry point.
 
 ## One entry, never separate installs
 
@@ -419,3 +423,13 @@ When a gate fails, deliver the failed check, its decision impact, and the next p
 Use MCP `askovo_research_loop(action="strategy", study_dir=..., planning={})` or the CLI. The authorized run picks one current executable research action, records its decision ID, then re-audits. Handoff options require the host or reviewer. Only loop assessment closes a gap.
 
 Request choices using an empty planning object. Pass the same window, slots, conflicts and observations when submitting the proposal. Windows use timezone-aware `start` and `end`. `slots` maps choice IDs to narrower windows. `observations.for_decision` links feedback to a saved combination. Compare alternatives and return `proposal` with the request’s `basis`, `producer_id`, `decision` (plan, wait, stop), `reason`, `alternative`, `revisit_when` and `phases`. A phase supplies `scope`, `start_when`, `choices`, `rationale`, `observe`, `stop_if`. Only the first starts `now`. Wait/stop use an empty phase list. A wait may include `wake_at`; check again sooner if facts change.
+
+
+## AI-Native Strategy & Execution Loop (v4 Rust Core)
+
+When handling open-ended user/market research requests via `ovo` CLI or MCP (`askovo-mcp` / `ovo mcp`), run this autonomous closed loop without asking the user to supply strategy IDs or search keywords:
+
+1. **Understand & Reformulate (Host AI owns semantics):** Separate positive research tracks from explicitly excluded tracks, extract facts and constraints, and generate 3–6 symptom/method `expanded_queries` plus authoritative `exclusions`.
+2. **Open Session & Retrieve (`ovo_session_open` / `ovo_strategy_search`):** Retrieve relevant research & GTM experience cards and counterexamples; call `ovo_experience_catalog` (`product: "resovo"` or across all 4 domains) whenever top-k matches are sparse. Use `ovo_askovo_decompose` as advisory decomposition while keeping final semantic judgment in the host model.
+3. **Compose & Verify Plan (`ovo_session_check` → `ovo_session_commit`):** Choose catalog `choices` and/or `novel_proposals`, document `tradeoffs`, bind every `ActionNode` to `strategy_ids` and `depends_on`, and verify citations/7-node reasoning before delivery.
+4. **Observe & Re-plan (`ovo_session_observe`):** When new evidence invalidates a hypothesis or the user changes scope, record the update via `ovo_session_observe` so affected nodes and dependents invalidate selectively while unaffected tracks continue.
