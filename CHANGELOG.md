@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.41.2 — 2026-12-28
+
+### Added / Changed
+
+- **Compound Delivery & Strategy CLI (`deliver-study`, `preflight-pack`, `strategy-search`)**: Wires deterministic study delivery packaging and strategy-search compatibility entrypoints (merged PR #90).
+- **3+1 Consolidation & Resovo Alignment**: Adds 2026-12-27 consolidation notice pointing new empirical/scientific workflows to unified `Resovo` while preserving full `askovo` backward compatibility.
+
+### Verification
+
+- Full Python 3.9–3.12 validation, packaging, and shared-consumer test matrix pass.
+
 ## 2.41.1 — 2026-12-25
 
 ### Changed
